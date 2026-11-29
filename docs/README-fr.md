@@ -20,6 +20,7 @@ Chaque chapitre existe en **français** (`*-fr.md`) et en **anglais** (`*-en.md`
 6. [Tables de finales](06-endgame-tablebases-fr.md) — Syzygy WDL/DTZ, règle des 50 coups.
 7. [Tests et réglage](07-testing-fr.md) — perft, self-tests, symétrie, SPRT, Texel/SPSA.
 8. [Feuille de route et limites](08-roadmap-and-limits-fr.md) — du moteur naïf au moteur fort, plafond classique, NNUE.
+9. [Construction et portage ARM64](10-build-arm64-fr.md) — build natif et croisé, modèle mémoire, validation et limites.
 
 ## En anglais
 

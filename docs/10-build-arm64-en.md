@@ -1,0 +1,148 @@
+# 10. ARM64 build and porting
+
+BabaChess is written in Ada 2012 and portable C: bitboards are modular
+2⁶⁴ integers, shifts follow the language semantics, tasking goes through
+GNARL, and the binary files (Polyglot book, Syzygy tables) are decoded byte
+by byte, independently of the machine's endianness. Porting to **AArch64**
+(Raspberry Pi OS 64-bit, Ubuntu/Debian arm64, ARM servers) therefore needs
+no rewrite: it comes down to three things — the absence of PEXT (a BMI2
+instruction only x86-64 has), the x86 options hard-coded in the build
+project, and a proof that the transposition-table scheme stays sound on a
+weak memory model. This chapter documents all three, then the build
+procedures and the validation obtained.
+
+## 10.1 What is portable by construction
+
+- **Bitboards**: `Bitboard` is a 2⁶⁴ modular type; shifts and rotations keep
+  the Ada semantics on any platform.
+- **Endianness**: the Polyglot book rebuilds its key byte by byte
+  (`Key * 256 + byte`) and Fathom goes through `stdendian.h`, `from_le_u32` /
+  `from_le_u16` and `memcpy` for unaligned accesses: no raw cast depends on
+  the machine's byte order.
+- **popcount**: the Ada side uses `__builtin_popcountll`; Fathom does too as
+  soon as the compiler provides it. On AArch64 GCC lowers it to the `CNT`
+  instruction, which is hardware as well.
+- **Tasking**: Lazy SMP relies on GNARL (POSIX threads), identical on both
+  architectures.
+
+The only real gap is **PEXT**, BMI2's parallel bit extract, which does not
+exist on AArch64. The engine then uses the software fallback in
+`bbchess-bits.c` — the same path as the x86-64 `portable` build, about 25 %
+slower than an x86-64 release binary, but correct.
+
+## 10.2 Native build on AArch64
+
+On Raspberry Pi OS 64-bit or an arm64 distribution:
+
+```bash
+sudo apt install gnat gprbuild gcc
+make                 # release, target detected from uname -m
+make checked         # release + run-time checks (SPRT campaigns)
+make debug           # assertions + all warnings
+make test            # release + --selftest
+make info            # prints TARGET/aarch64 and the chosen switches
+```
+
+The `Makefile` reads `uname -m`: on `aarch64` it passes
+`-XBABA_TARGET=aarch64` to gprbuild and defaults to `-march=armv8-a` (the
+baseline level, valid from Cortex-A53 to Graviton). `make ARCH=native` or
+`make ARCH=cortex-a76` forces another level; `make ARCH=generic` adds
+nothing.
+
+In `babachess.gpr`, `BABA_TARGET=aarch64` drops `-mpopcnt -mbmi -mbmi2`,
+leaves `REL` undefined (so `bbchess-attacks.adb` imports `baba_pext` instead
+of the `__builtin_ia32_pext_di` intrinsic) and compiles `bbchess-bits.c`
+without `immintrin.h`. On `aarch64`, `release` and `portable` therefore
+produce the same sliding code; the difference stays with `debug`
+(assertions) and `checked` (run-time checks).
+
+## 10.3 Cross-compilation from x86-64
+
+Packages needed (Ubuntu 24.04): `gnat-13-aarch64-linux-gnu`,
+`gcc-aarch64-linux-gnu`, `libc6-dev-arm64-cross`, `gprbuild`, and
+`qemu-user-static` to run the tests.
+
+```bash
+gprconfig --target=aarch64-linux -o aarch64.cgpr
+gprbuild --config=aarch64.cgpr -P babachess.gpr \
+         -XMode=release -XBABA_TARGET=aarch64
+qemu-aarch64-static -L /usr/aarch64-linux-gnu ./bin/babachess --selftest
+```
+
+`-XBABA_TARGET=aarch64` is **mandatory** when cross-building: a project
+file cannot infer the target from the compiler, and without it gprbuild
+would hand `-mbmi2` to a compiler that does not know it. `gprconfig` must
+have detected the cross GNAT; if its `gnatls` probe fails on a relocated
+toolchain, `gnatmake` remains a fallback
+(`aarch64-linux-gnu-gnatmake babachess.adb -Isrc ... -gnatep=src/prep.data`,
+then `gnatbind` / `gnatlink --GCC=...`), at the cost of gprbuild's
+parallelism.
+
+## 10.4 What was adjusted for the port
+
+- `babachess.gpr`: a `BABA_TARGET` variable (default `x86_64`, so a direct
+  x86-64 build is unchanged) and conditioned ISA switches; `Makefile`:
+  `uname -m` detection, `BABA_TARGET` passed through, `-march=armv8-a` as
+  the ARM default.
+- `src/bbchess-bits.c`: `immintrin.h` is included only under `__BMI2__`; on
+  AArch64 the software fallback is compiled at `-O3` in every mode.
+- **Transposition table**: no code change. An entry is still a pair of
+  64-bit `Atomic` words (Data, Key_Xor = Key xor Data); `pragma Atomic`
+  implies `Volatile` and GNAT lowers it to sequentially consistent accesses
+  (`mov`/`xchg` on x86-64, `ldar`/`stlr` on AArch64). The scheme depends on
+  no ordering between the two stores: if the two words come from two
+  different `Store` calls, the equation `Key_Xor xor Data = Key` forces
+  `Data` to be the payload published by the store that wrote `Key_Xor`. A
+  torn pair is rejected, and the ABA window of the old "key written last"
+  scheme cannot reopen. See `DEVELOPMENT.md` §112.
+- **Fathom**: unchanged — `stdendian.h`, unaligned accesses via `memcpy`,
+  `__builtin_popcountll` off x86. No edit to the vendored code.
+- **Interfaces and representations**: no `at mod`, `Bit_Order` or
+  `Default_Bit_Order` clause in `src/`; `Interfaces.C` only serves constants
+  in `BBChess.Syzygy`.
+
+## 10.5 Validation
+
+The same sources built for both targets were compared:
+
+| Check | x86-64 | AArch64 (qemu-user) |
+|---|---|---|
+| `--selftest` | 322/322 | 322/322 |
+| perft start 1–5 | 20 / 400 / 8,902 / 197,281 / 4,865,609 | identical |
+| castling 1–3 | 48 / 2,039 / 97,862 | identical |
+| en passant 1–3 | 14 / 191 / 2,812 | identical |
+| `scripts/perft_suite.sh` | 30/30 | 30/30 |
+| `--bench` 9 / 12 / 14 (nodes) | 467,051 / 1,809,934 / 4,767,382 | identical |
+
+Times differ (qemu-user emulates the instruction), **node counts and scores
+must not**: any divergence would be a portability bug, not an acceptable
+difference.
+
+## 10.6 Known limits
+
+- **ARM64 validated by emulation**: the tests above run under `qemu-user`,
+  which does not model the weak memory ordering. The table's atomic scheme
+  is sound by construction (see 10.4), but a `--selftest` pass and an SMP
+  campaign on real Raspberry Pi hardware remain the final gate before
+  shipping an ARM64 binary.
+- **No PEXT**: sliding attacks go through the software fallback, hence a
+  throughput about a quarter below the x86-64 release binary, comparable to
+  the x86 `portable` build.
+- **Syzygy 6–7 pieces**: available on ARM64 (64-bit addressing), as on
+  x86-64; the tables remain optional (`--syzygy`, `SyzygyPath`).
+- **ARM32**: not supported by this port. If a 32-bit target were ever
+  considered, it would be limited to Syzygy tables of ≤ 5 pieces (32-bit
+  addressing) and would need `memcpy` for every unaligned access; that is
+  not a project goal.
+
+## 10.7 Branches
+
+| Branch | Role |
+|---|---|
+| `babachess-1.x` | x86-64 reference version, maintenance: bug fixes only |
+| `babachess-2.x` | active development, includes ARM64 support (this port) |
+| `main` | kept identical to `babachess-1.x` for the repository default branch |
+
+The 1.x line stays the strength reference; any measured behaviour change
+(search, evaluation) keeps going through the usual gates before being
+merged into `babachess-1.x`.

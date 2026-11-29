@@ -6,6 +6,33 @@
 > `bin_bb/adachess_bb`). In BabaChess the sources now live in `src/` and the
 > engine builds as `babachess.gpr` → `bin/babachess`; see `NOTICE.md`.
 
+## Unreleased — portage ARM64 (AArch64)
+
+- **Build portable.** `babachess.gpr` gagne une variable `BABA_TARGET`
+  (`x86_64` par défaut, donc une construction x86-64 directe reste inchangée) :
+  sur `aarch64` elle retire `-mpopcnt -mbmi -mbmi2`, ne définit pas `REL` et
+  laisse `bbchess-attacks.adb` importer `baba_pext` au lieu de l'intrinsèque
+  BMI2. `bbchess-bits.c` n'inclut `immintrin.h` que sous `__BMI2__`. Le
+  `Makefile` lit `uname -m`, passe `BABA_TARGET` à gprbuild et choisit
+  `-march=armv8-a` par défaut sur ARM.
+- **Table de transposition : schéma auto-vérifiant documenté comme portable.**
+  Aucun changement de code : les deux mots 64 bits `Atomic` (Data,
+  `Key_Xor = Key xor Data`) suffisent. `pragma Atomic` implique `Volatile` et
+  GNAT émet des accès séquence-cohérents (`xchg`/`mov` en x86-64, `stlr`/`ldar`
+  en AArch64) ; si les deux mots viennent de deux `Store` différents, l'équation
+  `Key_Xor xor Data = Key` force `Data` à être la charge publiée par l'écriture
+  de `Key_Xor`, donc aucune paire étrangère ne peut être acceptée sur un modèle
+  mémoire faible. Le commentaire « x86-64 TSO uniquement » est corrigé.
+- **Validation croisée.** `gnat-13-aarch64-linux-gnu` + qemu-user : binaire
+  AArch64 réel, `--selftest` 322/322, perft départ 20/400/8 902/197 281/
+  4 865 609, roque 48/2 039/97 862, prise en passant 14/191/2 812, suite
+  30/30, `--bench` 9/12/14 aux mêmes comptes de nœuds qu'en x86-64. Fathom et
+  Polyglot ne demandent aucune retouche (endianness explicite, `memcpy` pour
+  les accès non alignés, `__builtin_popcountll`).
+- **Documentation et branches.** `docs/10-build-arm64-fr.md` / `-en.md`
+  (build natif, croisé, validation, limites) ; `babachess-1.x` devient la ligne
+  de maintenance x86-64 et `babachess-2.x` le développement actif avec ARM64.
+
 ## Unreleased — durcissement : horloge, FEN strict, ressources et contrats
 
 - **Horloge épuisée = réponse immédiate.** Un `go` avec `wtime`/`btime` nuls ou

@@ -3880,3 +3880,74 @@ pas touché.
 
 Aucune suppression d'interface n'a eu lieu : `Position_Of`, `Is_UCI` et
 l'interface Syzygy ont été vérifiés référencés avant tout nettoyage.
+
+## 112. Portage ARM64 (AArch64)
+
+### 112.1 Périmètre et principe
+
+Le port cible `aarch64-linux-gnu` (Raspberry Pi OS 64-bit, Ubuntu arm64). Le
+code Ada est portable par construction — bitboards modulaires 2⁶⁴, décalages
+selon la sémantique du langage, tasking GNARL, Polyglot reconstruit sa clé
+octet par octet, Fathom décode par `stdendian.h` et `memcpy` — de sorte que le
+port ne touche que trois endroits : les options de compilation x86 du projet,
+l'absence de PEXT hors x86-64, et l'énoncé du modèle mémoire de la table de
+transposition. Branches : `babachess-1.x` (référence x86-64, correctifs
+seulement) et `babachess-2.x` (développement actif, ce port), `main` conservée
+à l'identique pour la branche par défaut du dépôt.
+
+### 112.2 Ce qui a changé
+
+- `babachess.gpr` : variable `BABA_TARGET` (défaut `x86_64`, construction
+  directe inchangée) ; `aarch64` retire `-mpopcnt -mbmi -mbmi2`, ne définit pas
+  `REL` (donc `bbchess-attacks.adb` prend la branche `#else` et importe
+  `baba_pext`) et retire les commutateurs x86 du C.
+- `src/bbchess-bits.c` : `immintrin.h` n'est inclus que sous `__BMI2__` ;
+  sur AArch64 le repli logiciel est compilé en `-O3` dans tous les modes.
+- `Makefile` : `uname -m` choisit la cible, transmet `-XBABA_TARGET` et
+  `-march=armv8-a` par défaut sur ARM ; l'écho `info`/`help` suit.
+- Table de transposition : **aucun changement de code**. Le commentaire
+  « x86-64 TSO uniquement » était trop prudent. L'entrée est un couple de mots
+  64 bits `Atomic` ; `pragma Atomic` implique `Volatile` et GNAT le traduit en
+  accès `__atomic_*` séquence-cohérents (`mov`/`xchg` sur x86-64, `ldar`/`stlr`
+  sur AArch64). La correction ne dépend d'aucun ordre entre les deux écritures :
+  si les deux mots lus proviennent de deux `Store` différents, l'équation
+  `Key_Xor xor Data = Key` force `Data` à être la charge associée au `Key_Xor`
+  lu, donc la paire acceptée est toujours une charge publiée, jamais un
+  mélange ; une paire déchirée est rejetée et la fenêtre ABA de l'ancien
+  schéma « clé écrite en dernier » ne se rouvre pas. Démonstration reprise
+  dans `src/bbchess-search-tt.adb`.
+- Fathom : inchangé (vérifié : `from_le_u32`/`from_le_u16`, `read_le_u32` par
+  `memcpy`, `__builtin_popcountll` hors x86 via `__has_builtin`).
+- Représentations : aucune clause `at mod`, `Bit_Order` ou `Default_Bit_Order`
+  dans `src/` ; `Interfaces.C` ne sert qu'à des constantes dans
+  `BBChess.Syzygy`.
+
+### 112.3 Validation croisée réelle (qemu-user)
+
+La chaîne `gnat-13-aarch64-linux-gnu` 13.3.0 (même version que l'hôte) et
+`qemu-user-static` ont été extraites localement (sans root) ; le moteur a été
+compilé et lié pour aarch64 (`gnatmake` croisé + `gnatbind`/`gnatlink --GCC`,
+`gprconfig` ne détectant pas la chaîne déplacée) puis exécuté sous
+`qemu-aarch64-static -L <sysroot>` :
+
+- `--selftest` : **322/322** (release) ; temps qemu 3,8 s ;
+- perft départ 1-5 : 20 / 400 / 8 902 / 197 281 / 4 865 609 ; roque
+  48 / 2 039 / 97 862 ; prise en passant 14 / 191 / 2 812 — identiques ;
+- `scripts/perft_suite.sh` : 30/30 ;
+- `--bench` 9 / 12 / 14 : mêmes comptes de nœuds qu'en x86-64
+  (467 051 / 1 809 934 / 4 767 382), les temps diffèrent.
+
+Le build x86-64 reste neutre : mêmes nœuds, mêmes self-tests, quatre modes
+verts, `-gnatwe` en debug sans avertissement.
+
+### 112.4 Limites
+
+- La validation ARM64 est **fonctionnelle sous émulation** : qemu-user ne
+  modélise pas les réordonnancements faibles. Le schéma atomique est sûr par
+  construction (§112.2), mais une passe `--selftest` et un Lazy SMP (threads
+  16) sur un vrai Raspberry Pi restent la porte finale.
+- Pas de PEXT sur AArch64 : attaques glissantes par le repli logiciel,
+  ~25 % de débit en moins qu'un binaire x86-64 release (même ordre que
+  `portable`).
+- Syzygy 6-7 pièces possible (adressage 64 bits) ; ARM32 hors périmètre (et
+  limité aux tables ≤ 5 pièces), non supporté par ce port.

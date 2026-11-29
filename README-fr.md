@@ -72,6 +72,19 @@ gprbuild -P babachess.gpr -XMode=debug      # -> bin/babachess  (assertions + wa
 
 `release` est le mode à distribuer ; `checked` est le mode avec lequel valider.
 
+**ARM64 (AArch64) est pris en charge en natif et en croisé.** Sur un hôte
+aarch64, `make` détecte la cible et passe `-XBABA_TARGET=aarch64`, ce qui retire
+les commutateurs ISA x86 ; AArch64 n'a pas de PEXT, les attaques glissantes
+passent donc par le repli logiciel (même chemin que `portable`, environ 25 % sous
+le binaire x86-64 release). Depuis x86-64, `gprbuild --config=<cross>.cgpr -P
+babachess.gpr -XMode=release -XBABA_TARGET=aarch64` produit un binaire aarch64 ;
+voir `docs/10-build-arm64-fr.md` (anglais : `10-build-arm64-en.md`) pour les
+paquets de la chaîne, l'étape `gprconfig` et la validation sous qemu.
+
+**Branches.** `babachess-1.x` est la ligne de référence x86-64 (maintenance :
+correctifs uniquement) ; `babachess-2.x` est le développement actif et porte le
+support ARM64. La branche par défaut `main` du dépôt reflète `babachess-1.x`.
+
 Voir `src/doc/build-and-cpu-fr.md` pour les commutateurs de compilation exacts et
 l'historique d'optimisation CPU.
 
