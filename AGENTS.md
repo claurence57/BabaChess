@@ -53,7 +53,7 @@ gprbuild -P babachess.gpr -XMode=debug        # -> ./bin/babachess
 ## Test & verify (no test framework; CI runs in GitHub Actions)
 
 ```bash
-./bin/babachess --selftest    # 289 checks (299 with assertions): perft 1-5,
+./bin/babachess --selftest    # 322 checks (335 with assertions): perft 1-5,
                                  # Zobrist, packed moves, FEN validation, search,
                                  # repetition, SEE, evaluation, Polyglot and
                                  # protocol. Pass/fail counter; non-zero on failure.
@@ -68,7 +68,9 @@ gprbuild -P babachess.gpr -XMode=debug        # -> ./bin/babachess
 - Symmetry is tested on `Static`: startpos = 0 and mirror ⇒ `-Static`.
   `Evaluate` itself is not antisymmetric because it adds a tempo bonus.
 - The engine's perft is validated against known perft values and was cross-checked
-  against AdaChess's mailbox engine before the fork.
+  against AdaChess's mailbox engine before the fork. Leaf counts are 64-bit
+  (`Perft.Count_Type`), so depth-6 runs are exact too
+  (`scripts/perft_suite.sh --deep`; kiwipete d6 alone counts 8.03 billion).
 
 ## Benchmarking / matches (needs `cutechess-cli`)
 
@@ -107,11 +109,26 @@ commands are ignored. The UCI search is **asynchronous** (runs in a task):
 `isready` answers `readyok` during a search, `stop` interrupts it, `quit` stops
 and exits. `go` supports `wtime`/`btime`/`winc`/`binc`/`movetime`/`depth`/`nodes`/
 `infinite` and `ponder` (the `bestmove` is held until `ponderhit` or `stop`).
+A `go` whose clock is exhausted (`wtime`/`btime` 0, or a move overhead covering
+the whole reliquat) is answered immediately with a legal move (`bestmove 0000`
+when none exists): `Clocks.Immediate` is a signal, never a search budget.
 
 ## Conventions & gotchas
 
 - Ada unit ↔ file name: `BBChess.Search.PV` → `bbchess-search-pv.adb`;
   `BBChess.See` → `bbchess-see.adb`.
+- FEN is strict: exactly six fields, and malformed input raises with the field
+  number and the rejected value (surfaced as `info string bad FEN: ...`).
+  Four-field EPD lines are rejected — scripts feeding FENs to the engine must
+  canonicalise them (`sym_check.py` does it through python-chess).
+- The derived state (Zobrist key, material+PST, both clocks) is private: read it
+  through `Board.Hash_Key` / `Material` / `Halfmove` / `Fullmove`, write it only
+  through `Board.Set_Derived_State` (the single write path used by Make_Move,
+  Unmake_Move, the null-move key update, Load and Start_Position).
+- `Make_Move`/`Unmake_Move` are the fast internal primitives of the search
+  (structural contracts, no legality re-check). Validate untrusted input with
+  `Movegen.Is_Legal` (moves) or `Notation.From_String` (text) instead of adding
+  checks to the hot path.
 - Generated/ignored (never commit): `obj/`, `bin/`, `babachess`,
   `adachess`, `*.o`, `*.ali`, `*.pgn`, `*.txt`.
 - Eval tuning: `scripts/texel_extract.py` (needs `python-chess`) builds a
