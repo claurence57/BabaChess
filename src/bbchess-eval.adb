@@ -956,8 +956,9 @@ package body BBChess.Eval is
 
    begin
       -- Material + piece-square tables: maintained incrementally by
-      -- Make_Move / Unmake_Move (White-positive).
-      Result := Position.Material;
+      -- Make_Move / Unmake_Move (White-positive), read through the board
+      -- accessor (inline).
+      Result := Material (Position);
 
       -- Positional terms, tapered by the game phase.
       declare
@@ -1074,7 +1075,7 @@ package body BBChess.Eval is
       --  exactly. Material is white-positive already and needs no trace.
       for Term in Eval_Term loop
          if Term = Material_Term then
-            Terms (Term) := Position.Material;
+           Terms (Term) := Material (Position);
          else
             Terms (Term) := Blend
               ((Opening  => T (White, Term).Opening - T (Black, Term).Opening,

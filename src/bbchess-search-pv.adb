@@ -18,7 +18,7 @@ package body BBChess.Search.PV is
       Is_Legal  : Boolean;
    begin
       Len := 0;
-      Seen (1) := Work.Key;
+      Seen (1) := Hash_Key (Work);
       if Also_Seen /= 0 then
          Seen_N := 2;
          Seen (2) := Also_Seen;
@@ -46,7 +46,7 @@ package body BBChess.Search.PV is
             -- Stop before including M if it returns to a position already
             -- seen on this PV (cycle).
             for I in 1 .. Seen_N loop
-               if Seen (I) = Work.Key then
+               if Seen (I) = Hash_Key (Work) then
                   Dup := True;
                   exit;
                end if;
@@ -56,7 +56,7 @@ package body BBChess.Search.PV is
             Len := Len + 1;
             Pv (Len) := M;
             Seen_N := Seen_N + 1;
-            Seen (Seen_N) := Work.Key;
+            Seen (Seen_N) := Hash_Key (Work);
          end;
       end loop;
    end Walk;
@@ -81,7 +81,7 @@ package body BBChess.Search.PV is
       Len := 1;
       Pv (1) := First;
       Make_Move (Work, First, Undo);
-      Walk (Work, Rest, N, Also_Seen => Root.Key);
+      Walk (Work, Rest, N, Also_Seen => Hash_Key (Root));
       for I in 1 .. N loop
          exit when Len = Pv'Length;
          Len := Len + 1;

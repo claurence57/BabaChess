@@ -215,4 +215,61 @@ package body BBChess.Board is
       return Intrin_Popcount (Board);
    end Popcount;
 
+   ----------------
+   -- Derived    --
+   ----------------
+
+   function Hash_Key (Position : in Position_Type) return Bitboard is
+     (Position.Derived.Key);
+
+   function Material (Position : in Position_Type) return Integer is
+     (Position.Derived.Material);
+
+   function Halfmove (Position : in Position_Type) return Natural is
+     (Position.Derived.Halfmove);
+
+   function Fullmove (Position : in Position_Type) return Positive is
+     (Position.Derived.Fullmove);
+
+   procedure Set_Derived_State
+     (Position  : in out Position_Type;
+      Key        : in Bitboard;
+      Material   : in Integer;
+      Halfmove   : in Natural;
+      Fullmove   : in Positive) is
+   begin
+      Position.Derived :=
+        (Key       => Key,
+         Material  => Material,
+         Halfmove  => Halfmove,
+         Fullmove  => Fullmove);
+   end Set_Derived_State;
+
+   ------------------------
+   -- Position_Coherent --
+   ------------------------
+
+   function Position_Coherent (Position : in Position_Type) return Boolean is
+      function Home (Piece : in Piece_Type; Square : in Square_Type)
+        return Boolean is
+        ((Piece_Board (Position, Piece) and Bit (Square)) /= 0);
+   begin
+      return
+        Popcount (Piece_Board (Position, White_King)) = 1
+        and then Popcount (Piece_Board (Position, Black_King)) = 1
+        and then Invariant_Holds (Position)
+        and then
+          (not Position.Castle (White, King_Side)
+           or else (Home (White_King, 4) and then Home (White_Rook, 7)))
+        and then
+          (not Position.Castle (White, Queen_Side)
+           or else (Home (White_King, 4) and then Home (White_Rook, 0)))
+        and then
+          (not Position.Castle (Black, King_Side)
+           or else (Home (Black_King, 60) and then Home (Black_Rook, 63)))
+        and then
+          (not Position.Castle (Black, Queen_Side)
+           or else (Home (Black_King, 60) and then Home (Black_Rook, 56)));
+   end Position_Coherent;
+
 end BBChess.Board;

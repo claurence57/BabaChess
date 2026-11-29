@@ -122,7 +122,8 @@ package body BBChess.Syzygy is
          Pawns   => Interfaces.Unsigned_64
                       (Piece_Board (Position, White_Pawn)
                        or Piece_Board (Position, Black_Pawn)),
-         Rule50   => (if Rule50_On then Interfaces.C.unsigned (Position.Halfmove)
+         Rule50   => (if Rule50_On
+                      then Interfaces.C.unsigned (Halfmove (Position))
                       else 0),
          Castling => 0,
          Ep       => (if Position.En_Passant = Ep_None then 0
@@ -192,7 +193,7 @@ package body BBChess.Syzygy is
          Pawns    => Interfaces.Unsigned_64
                        (Piece_Board (Position, White_Pawn)
                         or Piece_Board (Position, Black_Pawn)),
-         Rule50   => (if Rule50_On then unsigned (Position.Halfmove) else 0),
+         Rule50   => (if Rule50_On then unsigned (Halfmove (Position)) else 0),
          Castling => 0,
          Ep       => (if Position.En_Passant = Ep_None then 0
                       else unsigned (Position.En_Passant)),

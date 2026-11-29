@@ -101,10 +101,10 @@ package body BBChess.Moves is
                Captured_Square => 0,
                En_Passant      => Position.En_Passant,
                Castle          => Position.Castle,
-               Halfmove        => Position.Halfmove,
-                Fullmove        => Position.Fullmove,
-                Key             => Position.Key,
-                Material        => Position.Material);
+               Halfmove        => Halfmove (Position),
+               Fullmove        => Fullmove (Position),
+               Key             => Hash_Key (Position),
+               Material        => Material (Position));
 
       -- Remove the moving piece from its origin square, then (below) place it
       -- on the destination. For a non-promotion move the two are fused after
@@ -253,39 +253,64 @@ package body BBChess.Moves is
          Position.En_Passant := Ep_None;
       end if;
 
-      -- Clocks.
-      if Kind (Move.Piece) = Pawn or else Undo.Has_Captured then
-         Position.Halfmove := 0;
-      else
-         Position.Halfmove := Position.Halfmove + 1;
-      end if;
-
-      if Moving = Black then
-         Position.Fullmove := Position.Fullmove + 1;
-      end if;
-
       Position.Side := Opp;
 
-      -- Incremental Zobrist update: XOR out the old state and XOR in the new
-      -- one. This reproduces Hash.Compute exactly (checked by a self test)
-      -- without rescanning the whole board on every node.
-      if Hash.Keys_Enabled then
-         declare
-            K : Bitboard := Position.Key;
-         begin
+      --  Clocks, incremental Zobrist key and incremental material are
+      --  computed as locals then written in ONE batch through the derived
+      --  state mutator (the only write path). The key is only updated when
+      --  keys are enabled, exactly as before: disabled keys deliberately
+      --  keep the previous value.
+      declare
+         New_Half : constant Natural :=
+           (if Kind (Move.Piece) = Pawn or else Undo.Has_Captured
+            then 0
+            else Halfmove (Position) + 1);
+         New_Full : constant Positive :=
+           (if Moving = Black
+            then Fullmove (Position) + 1
+            else Fullmove (Position));
+
+         --  Incremental Zobrist update: XOR out the old state and XOR in
+         --  the new one. This reproduces Hash.Compute exactly (checked by
+         --  a self test) without rescanning the whole board on every node.
+         New_Key : Bitboard := Hash_Key (Position);
+
+         --  Incremental material + PST (White-positive). The delta mirrors
+         --  the piece removals/additions performed above.
+         function Signed (P : in Piece_Type; S : in Square_Type)
+           return Integer is
+           (if Color (P) = White
+            then Material_PST_Value (P, S)
+            else -Material_PST_Value (P, S));
+         D : Integer := Signed (To_Board, Move.To)
+                          - Signed (Move.Piece, Move.From);
+      begin
+         if Undo.Has_Captured then
+            D := D - Signed (Undo.Captured, Undo.Captured_Square);
+         end if;
+         if Move.Flag in King_Side_Castle | Queen_Side_Castle then
+            D := D
+              + Signed (Make (Moving, Rook), Rook_To (Moving, Move.Flag))
+              - Signed (Make (Moving, Rook), Rook_From (Moving, Move.Flag));
+         end if;
+
+         if Hash.Keys_Enabled then
             -- The moving (or promoted) piece and the captured one.
-            K := K xor Hash.Piece_Key (Move.Piece, Move.From);
-            K := K xor Hash.Piece_Key (To_Board, Move.To);
+            New_Key := New_Key xor Hash.Piece_Key (Move.Piece, Move.From);
+            New_Key := New_Key xor Hash.Piece_Key (To_Board, Move.To);
             if Undo.Has_Captured then
-               K := K xor Hash.Piece_Key (Undo.Captured, Undo.Captured_Square);
+               New_Key := New_Key
+                 xor Hash.Piece_Key (Undo.Captured, Undo.Captured_Square);
             end if;
 
             -- Castling also relocates the rook.
             if Move.Flag in King_Side_Castle | Queen_Side_Castle then
-               K := K xor Hash.Piece_Key (Make (Moving, Rook),
-                                          Rook_From (Moving, Move.Flag));
-               K := K xor Hash.Piece_Key (Make (Moving, Rook),
-                                          Rook_To (Moving, Move.Flag));
+               New_Key := New_Key
+                 xor Hash.Piece_Key (Make (Moving, Rook),
+                                     Rook_From (Moving, Move.Flag));
+               New_Key := New_Key
+                 xor Hash.Piece_Key (Make (Moving, Rook),
+                                     Rook_To (Moving, Move.Flag));
             end if;
 
             -- Castling rights that were just lost. The rights change only
@@ -298,7 +323,7 @@ package body BBChess.Moves is
                      if Undo.Castle (C, CS)
                        and then not Position.Castle (C, CS)
                      then
-                        K := K xor Hash.Castle_Key (C, CS);
+                        New_Key := New_Key xor Hash.Castle_Key (C, CS);
                      end if;
                   end loop;
                end loop;
@@ -306,39 +331,20 @@ package body BBChess.Moves is
 
             -- En-passant file: remove the old one, add the new one.
             if Undo.En_Passant /= Ep_None then
-               K := K xor Hash.Ep_Key (Natural (Undo.En_Passant mod 8));
+               New_Key := New_Key
+                 xor Hash.Ep_Key (Natural (Undo.En_Passant mod 8));
             end if;
             if Position.En_Passant /= Ep_None then
-               K := K xor Hash.Ep_Key (Natural (Position.En_Passant mod 8));
+               New_Key := New_Key
+                 xor Hash.Ep_Key (Natural (Position.En_Passant mod 8));
             end if;
 
             -- The side to move always flips.
-            K := K xor Hash.Side_Key;
-
-            Position.Key := K;
-         end;
-      end if;
-
-      -- Incremental material + PST (White-positive). The delta mirrors the
-      -- piece removals/additions performed above.
-      declare
-         function Signed (P : in Piece_Type; S : in Square_Type)
-           return Integer is
-           (if Color (P) = White
-            then Material_PST_Value (P, S)
-            else -Material_PST_Value (P, S));
-         D : Integer := Signed (To_Board, Move.To)
-                            - Signed (Move.Piece, Move.From);
-      begin
-         if Undo.Has_Captured then
-            D := D - Signed (Undo.Captured, Undo.Captured_Square);
+            New_Key := New_Key xor Hash.Side_Key;
          end if;
-         if Move.Flag in King_Side_Castle | Queen_Side_Castle then
-            D := D
-              + Signed (Make (Moving, Rook), Rook_To (Moving, Move.Flag))
-              - Signed (Make (Moving, Rook), Rook_From (Moving, Move.Flag));
-         end if;
-         Position.Material := Position.Material + D;
+
+         Set_Derived_State (Position, New_Key, Material (Position) + D,
+                            New_Half, New_Full);
       end;
    end Make_Move;
 
@@ -381,14 +387,14 @@ package body BBChess.Moves is
          end;
       end if;
 
-      -- Restore the remaining state.
+      --  Restore the remaining state (the derived tuple in one batch
+      --  through the only write path).
       Position.Castle     := Undo.Castle;
       Position.En_Passant := Undo.En_Passant;
-      Position.Halfmove   := Undo.Halfmove;
-      Position.Fullmove   := Undo.Fullmove;
       Position.Side       := Moving;
-      Position.Key        := Undo.Key;
-      Position.Material   := Undo.Material;
+      Set_Derived_State (Position,
+                         Undo.Key, Undo.Material,
+                         Undo.Halfmove, Undo.Fullmove);
    end Unmake_Move;
 
    --------------------
@@ -427,8 +433,11 @@ package body BBChess.Moves is
       end loop;
 
       Pos.Castle := (others => (others => True));
-      Pos.Key := Hash.Compute (Pos);
-      Pos.Material := Compute_Material (Pos);
+      Set_Derived_State (Pos,
+                         Hash.Compute (Pos),
+                         Compute_Material (Pos),
+                         Halfmove (Pos),
+                         Fullmove (Pos));
       return Pos;
    end Start_Position;
 

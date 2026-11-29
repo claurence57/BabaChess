@@ -787,7 +787,7 @@ package body BBChess.Search is
    is
       -- A position can only repeat since the last irreversible move (pawn
       -- move or capture), so only the last Halfmove plies have to be scanned.
-      Window : constant Natural := Position.Halfmove;
+      Window : constant Natural := Halfmove (Position);
       G      : Natural := 0;   -- occurrences already present in the game
       Start  : Natural;
       Lo     : Natural;
@@ -797,7 +797,7 @@ package body BBChess.Search is
                    then Ctx.Game_Key_Count - Window
                    else 0);
          for I in Start .. Ctx.Game_Key_Count - 1 loop
-            if Ctx.Game_Keys (I) = Position.Key then
+            if Ctx.Game_Keys (I) = Hash_Key (Position) then
                G := G + 1;
                exit when G >= 2;
             end if;
@@ -807,7 +807,7 @@ package body BBChess.Search is
       if G < 2 and then Ply > 1 then
          Lo := (if Ply > Window then Ply - Window else 0);
          for Q in Lo .. Natural'Min (Ply - 1, Max_Ply) loop
-            if Ctx.Search_Path (Q) = Position.Key then
+            if Ctx.Search_Path (Q) = Hash_Key (Position) then
                return True;   -- repeated within the current search line
             end if;
          end loop;
@@ -1059,16 +1059,16 @@ package body BBChess.Search is
    is
       Seen : Natural := 0;
    begin
-      if Position.Halfmove >= 100
+      if Halfmove (Position) >= 100
         or else Insufficient_Material (Position)
       then
          return True;
       end if;
       --  A repetition needs a non-zero halfmove clock: with a fresh clock
       --  the root cannot have occurred before.
-      if Position.Halfmove > 0 then
+      if Halfmove (Position) > 0 then
          for I in 0 .. Ctx.Game_Key_Count - 1 loop
-            if Ctx.Game_Keys (I) = Position.Key then
+            if Ctx.Game_Keys (I) = Hash_Key (Position) then
                Seen := Seen + 1;
                exit when Seen >= 3;
             end if;
@@ -1118,12 +1118,16 @@ package body BBChess.Search is
       Elapsed     : Duration;
       Prev_Iter   : Duration := 0.0;
       begin
-      Work.Key := Hash.Compute (Work);
+      Set_Derived_State (Work,
+                         Hash.Compute (Work),
+                         Material (Work),
+                         Halfmove (Work),
+                         Fullmove (Work));
 
       --  Record the root position at ply 0 of the search path so that a line
       --  returning to it is detected as a repetition (the game-history scan
       --  alone counts the root's single occurrence as G = 1, never >= 2).
-      Ctx.Search_Path (0) := Work.Key;
+      Ctx.Search_Path (0) := Hash_Key (Work);
 
       --  A root that is already a draw (fifty-move rule, dead position, or a
       --  threefold recorded in the game history) is not searched: the draw
@@ -1158,7 +1162,7 @@ package body BBChess.Search is
         and then BBChess.Syzygy.Has_DTZ
         and then Popcount (Occupancy (Work))
           <= Search_Params (S_Syzygy_Root_Max_Pieces)
-        and then Work.Halfmove >= Search_Params (S_Syzygy_Root_Min_Hm)
+        and then Halfmove (Work) >= Search_Params (S_Syzygy_Root_Min_Hm)
       then
          declare
             Root_Move : Move_Type;

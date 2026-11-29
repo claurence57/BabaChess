@@ -90,7 +90,7 @@ package body BBChess.Search.TT is
 
    -- Two entries form a bucket (even index and the next one).
    function TT_Bucket (Position : in Position_Type) return Natural is
-     (Natural (Position.Key and (TT_Mask - 1)));
+     (Natural (Hash_Key (Position) and (TT_Mask - 1)));
    pragma Inline (TT_Bucket);
 
    --  Data field encoding / decoding.
@@ -332,9 +332,9 @@ package body BBChess.Search.TT is
       E  : TT_Entry := Transposition_Table (Bk);
       R  : Probe_Result;
    begin
-      if not Key_Match (E, Position.Key) then
+      if not Key_Match (E, Hash_Key (Position)) then
          E := Transposition_Table (Bk + 1);
-         if not Key_Match (E, Position.Key) then
+         if not Key_Match (E, Hash_Key (Position)) then
             return R;      --  Hit stays False
          end if;
       end if;
@@ -422,8 +422,8 @@ package body BBChess.Search.TT is
       E_1 := Transposition_Table (B + 1);
       D_B := E_B.Data;
       D_1 := E_1.Data;
-      Match_B := Key_Match (E_B, Position.Key);
-      Match_1 := Key_Match (E_1, Position.Key);
+      Match_B := Key_Match (E_B, Hash_Key (Position));
+      Match_1 := Key_Match (E_1, Hash_Key (Position));
 
       -- Prefer a matching key, then an empty slot, then a stale entry, then
       -- the shallower of the two.
@@ -496,7 +496,7 @@ package body BBChess.Search.TT is
             -- sees either a non-verifying intermediate state or the final
             -- consistent pair; it can never accept a foreign payload.
             Transposition_Table (Slot).Data := New_Data;
-            Transposition_Table (Slot).Key_Xor := Position.Key xor New_Data;
+            Transposition_Table (Slot).Key_Xor := Hash_Key (Position) xor New_Data;
          end;
       end if;
    end Store;
@@ -509,8 +509,8 @@ package body BBChess.Search.TT is
       Bk : constant Natural := TT_Bucket (Position);
       D  : Bitboard;
    begin
-      if TT_Slot_Read (Bk, Position.Key, D)
-        or else TT_Slot_Read (Bk + 1, Position.Key, D)
+      if TT_Slot_Read (Bk, Hash_Key (Position), D)
+        or else TT_Slot_Read (Bk + 1, Hash_Key (Position), D)
       then
          return Unpack_Move (Data_Move (D));
       end if;

@@ -777,7 +777,7 @@ package body BBChess.Protocol is
 
    function Key_Of return Bitboard is
    begin
-      return Pos.Key;
+      return Hash_Key (Pos);
    end Key_Of;
 
    function Is_UCI return Boolean is

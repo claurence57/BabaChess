@@ -82,12 +82,12 @@ package BBChess.Eval is
    function Material_PST_Value (Piece  : in Piece_Type;
                                 Square : in Square_Type) return Integer;
    -- Material + piece-square value of one piece (from White's point of
-   -- view). Used by Make_Move to keep Position.Material up to date.
+   -- view). Used by Make_Move to keep the derived material state up to date.
    pragma Inline (Material_PST_Value);
 
    function Compute_Material (Position : in Position_Type) return Integer;
    -- Full recompute of the White-positive material + PST total. Used to
-   -- initialize Position.Material after Load / Start_Position and by the
+   -- initialize the derived material after Load / Start_Position and by the
    -- self test that checks the incremental update.
 
    -- Automatic tuning interface: the scalar evaluation constants are held in

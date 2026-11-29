@@ -1,9 +1,10 @@
 --
 --  AdaChess-BB : Zobrist hashing
 --
---  Provides a 64-bit key for a position. The key is stored in Position.Key;
---  Make_Move updates it incrementally when hashing is enabled, while Load and
---  Start_Position initialise it with Compute.
+--  Provides a 64-bit key for a position. The key is part of the private
+--  derived state (read with Board.Hash_Key, written through
+--  Board.Set_Derived_State); Make_Move updates it incrementally when hashing
+--  is enabled, while Load and Start_Position initialise it with Compute.
 --
 
 with BBChess.Pieces;

@@ -326,7 +326,9 @@ package body BBChess.Fen is
    end Parse_Counter;
 
    procedure Load (Position : out Position_Type; Text : in String) is
-      Pos : Position_Type;
+      Pos   : Position_Type;
+      Half  : Natural;
+      Full  : Positive;
    begin
       --  A FEN has exactly six fields; a seventh is malformed.
       if Field (Text, 7)'Length > 0 then
@@ -372,8 +374,8 @@ package body BBChess.Fen is
       end;
 
       Pos.En_Passant := Parse_En_Passant (Text, Pos);
-      Pos.Halfmove := Parse_Counter (Text, 5, "halfmove clock", 0);
-      Pos.Fullmove := Parse_Counter (Text, 6, "fullmove number", 1);
+      Half := Parse_Counter (Text, 5, "halfmove clock", 0);
+      Full := Parse_Counter (Text, 6, "fullmove number", 1);
 
       --  Validate the position: exactly one king per side and the side that
       --  does not have the move must not be left in check. This rejects
@@ -418,8 +420,13 @@ package body BBChess.Fen is
       end if;
 
       Position := Pos;
-      Position.Key := Hash.Compute (Position);
-      Position.Material := Compute_Material (Position);
+      --  The derived state (key, material, clocks) goes in through the only
+      --  write path, freshly computed from the placement; the
+      --  postcondition anchors its agreement with the board.
+      Set_Derived_State (Position,
+                         Hash.Compute (Position),
+                         Compute_Material (Position),
+                         Half, Full);
    end Load;
 
    ----------------
@@ -511,8 +518,8 @@ package body BBChess.Fen is
 
       Put (' ');
       declare
-         H : constant String := Img (Position.Halfmove);
-         F : constant String := Img (Position.Fullmove);
+         H : constant String := Img (Halfmove (Position));
+         F : constant String := Img (Fullmove (Position));
       begin
          for C of H loop
             Put (C);

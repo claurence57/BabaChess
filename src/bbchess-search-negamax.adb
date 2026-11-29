@@ -46,7 +46,7 @@ separate (BBChess.Search)
       -- clock, so a TT hit must not shadow the draw). Checkmate outranks the
       -- fifty-move claim: at exactly 100 halfmoves the side to move can be
       -- mated, so the draw is only taken when the position is not mate.
-      if Position.Halfmove >= 100
+      if Halfmove (Position) >= 100
         or else Insufficient_Material (Position)
       then
          if King_In_Check (Position, Position.Side) then
@@ -76,7 +76,7 @@ separate (BBChess.Search)
       -- detection of its descendants) and claim a draw on a repetition
       -- before trusting the transposition table.
       if Ply <= Max_Ply then
-         Ctx.Search_Path (Ply) := Position.Key;
+         Ctx.Search_Path (Ply) := Hash_Key (Position);
       end if;
       if Is_Repetition (Ctx, Position, Ply) then
          return Draw_Value (Ply);
@@ -90,7 +90,7 @@ separate (BBChess.Search)
       -- off, the clock is ignored by construction (rule50 = 0 in the probe),
       -- which is precisely what lets any clock be probed.
       if BBChess.Syzygy.Enabled
-        and then (Position.Halfmove = 0
+        and then (Halfmove (Position) = 0
                   or else not BBChess.Syzygy.Fifty_Move_Rule)
         and then Popcount (Occupancy (Position)) <= BBChess.Syzygy.Largest
       then
@@ -207,7 +207,7 @@ separate (BBChess.Search)
             -- three fields avoids copying the whole Position.
             Saved_Side : constant Color_Type := Position.Side;
             Saved_Ep   : constant En_Passant_Type := Position.En_Passant;
-            Saved_Key  : constant Bitboard := Position.Key;
+            Saved_Key  : constant Bitboard := Hash_Key (Position);
             -- Standard adaptive null-move reduction: deeper nodes get a
             -- larger reduction (R = 3 + Depth / 4, integer division).
             N_Reduction : constant Natural :=
@@ -223,13 +223,22 @@ separate (BBChess.Search)
             else
                N_Depth := Depth - 1 - N_Reduction;
             end if;
-            if Position.En_Passant /= Ep_None then
-               Position.Key :=
-                 Position.Key xor Hash.Ep_Key (Natural (Position.En_Passant mod 8));
-            end if;
+            --  Null-move key surgery, through the derived-state mutator: xor
+            --  out the en-passant file (the null move clears the target) and
+            --  flip the side key, in one write. The other three derived
+            --  fields are untouched by the null move.
+            Set_Derived_State
+              (Position,
+               Key      => Hash_Key (Position)
+                 xor (if Position.En_Passant /= Ep_None
+                      then Hash.Ep_Key (Natural (Position.En_Passant mod 8))
+                      else 0)
+                 xor Hash.Side_Key,
+               Material => Material (Position),
+               Halfmove => Halfmove (Position),
+               Fullmove => Fullmove (Position));
             Position.En_Passant := Ep_None;
             Position.Side := Opposite (Position.Side);
-            Position.Key := Position.Key xor Hash.Side_Key;
 
             -- A null move has no real predecessor: clear this node's move
             -- slot so the null child does not pick up a stale move (from an
@@ -243,7 +252,11 @@ separate (BBChess.Search)
 
             Position.Side := Saved_Side;
             Position.En_Passant := Saved_Ep;
-            Position.Key := Saved_Key;
+            Set_Derived_State (Position,
+                               Saved_Key,
+                               Material (Position),
+                               Halfmove (Position),
+                               Fullmove (Position));
             if N_Score >= B then
                return N_Score;
             end if;

@@ -80,10 +80,17 @@ package BBChess.Board is
    type Piece_Board_Array is array (Piece_Type) of Bitboard;
    type Color_Board_Array is array (Color_Type) of Bitboard;
 
-   --  Only this coupled board state is private. Clocks, rights, key and other
-   --  independent game-state fields remain directly accessible: wrapping them
-   --  would enlarge the patch without strengthening the board invariant.
    type Board_State is private;
+
+   --  Only this coupled board state is private. The derived state -- the
+   --  Zobrist key, the incremental material+PST and the two clocks -- is
+   --  private too (Derived_State below): those fields are maintained by
+   --  Make_Move / Load, so clients read them through the inline accessors
+   --  and write them through the single Set_Derived_State mutator, which is
+   --  the documented choke point for keeping the tuple coherent. The
+   --  side to move, the castling rights and the en-passant square remain
+   --  direct fields: they are position identity, not derived data.
+   type Derived_State is private;
 
    type Position_Type is
       record
@@ -91,11 +98,39 @@ package BBChess.Board is
          Side        : Color_Type := White;
          Castle      : Castle_Rights_Type := (others => (others => False));
          En_Passant  : En_Passant_Type := Ep_None;
-         Halfmove    : Natural := 0;
-         Fullmove    : Positive := 1;
-         Key         : Bitboard := 0;
-         Material    : Integer := 0;   -- White-positive material + PST
+         Derived     : Derived_State;
       end record;
+
+   --  Derived-state readers. Plain inlineable accessors (no contracts), so
+   --  every build keeps the hot path flat.
+   function Hash_Key (Position : in Position_Type) return Bitboard;
+   function Material (Position : in Position_Type) return Integer;
+   function Halfmove (Position : in Position_Type) return Natural;
+   function Fullmove (Position : in Position_Type) return Positive;
+
+   procedure Set_Derived_State
+     (Position  : in out Position_Type;
+      Key        : in Bitboard;
+      Material   : in Integer;
+      Halfmove   : in Natural;
+      Fullmove   : in Positive);
+   --  The only write path for the derived state. Make_Move and Unmake_Move
+   --  call it with their incrementally computed tuple, Load and
+   --  Start_Position with a fresh one. Callers must pass a tuple consistent
+   --  with Position's board (the key is the Zobrist hash of the placement,
+   --  the material the White-positive material+PST sum); the agreement is
+   --  checked at load time by Load's postcondition and exercised after
+   --  every move by the self tests, not here -- recomputing them per move
+   --  would walk the board on the search's hot path.
+
+   function Position_Coherent (Position : in Position_Type) return Boolean;
+   --  Cheap structural invariant of a whole position: exactly one king per
+   --  colour, the board state is coherent (Invariant_Holds) and every
+   --  castling right still has its king and rook on their home squares.
+   --  The Zobrist/material agreement with the placement is deliberately NOT
+   --  part of this function (recomputing walks the board): it is stated by
+   --  Load's postcondition and verified move by move by the self tests.
+   --  Intended for load time and diagnostics, never for the hot path.
 
    function Piece_Board
      (Position : in Position_Type; Piece : in Piece_Type) return Bitboard;
@@ -191,6 +226,11 @@ package BBChess.Board is
    pragma Inline (Color_Board);
    pragma Inline (Occupancy);
    pragma Inline (Is_Empty);
+   pragma Inline (Hash_Key);
+   pragma Inline (Material);
+   pragma Inline (Halfmove);
+   pragma Inline (Fullmove);
+   pragma Inline (Set_Derived_State);
 #if ASSERTS then
    --  GNAT does not enforce Pre/Post on subprograms inlined at -O3. Keep the
    --  checked/debug builds honest; release retains the zero-cost hot path.
@@ -221,6 +261,17 @@ private
          All_Occ   : Bitboard := 0;
          Color_Occ : Color_Board_Array := (others => 0);
          Squares   : Square_Piece_Array := (others => White_Pawn);
+      end record;
+
+   --  The derived state, private on purpose (see the spec comments): the
+   --  Zobrist key, the incremental material+PST and the two clocks. Defaults
+   --  match the historical record fields exactly.
+   type Derived_State is
+      record
+         Key       : Bitboard := 0;
+         Material  : Integer := 0;
+         Halfmove  : Natural := 0;
+         Fullmove  : Positive := 1;
       end record;
 
 end BBChess.Board;

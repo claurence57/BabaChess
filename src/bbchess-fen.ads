@@ -8,9 +8,24 @@
 with BBChess.Board;
 use BBChess.Board;
 
+with BBChess.Hash;
+
+with BBChess.Eval;
+
 package BBChess.Fen is
 
-   procedure Load (Position : out Position_Type; Text : in String);
+   procedure Load (Position : out Position_Type; Text : in String)
+     with Post =>
+       --  The loaded position is structurally coherent (exactly one king
+       --  per colour, coherent board state and castling rights) and its
+       --  derived state agrees with the placement: the stored key is the
+       --  Zobrist hash of the position and the stored material the full
+       --  recompute. Make_Move maintains both incrementally; this
+       --  postcondition is the load-time anchor of that invariant.
+       Position_Coherent (Position)
+       and then BBChess.Hash.Compute (Position) = Hash_Key (Position)
+       and then BBChess.Eval.Compute_Material (Position)
+                  = Material (Position);
    -- Parse a strict six-field FEN into Position. Every malformed field raises
    -- Constraint_Error with the field number and the rejected value: the side
    -- to move is exactly "w" or "b", castling is "-" or a subset of KQkq

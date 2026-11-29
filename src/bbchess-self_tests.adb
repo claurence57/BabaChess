@@ -542,11 +542,11 @@ package body BBChess.Self_Tests is
          Load (P, "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
          Set_Keys_Enabled (True);
          for Step in 1 .. 40 loop
-            if Hash.Compute (P) /= P.Key then
+            if Hash.Compute (P) /= Hash_Key (P) then
                Bad := True;
                exit;
             end if;
-            if Compute_Material (P) /= P.Material then
+            if Compute_Material (P) /= Material (P) then
                Bad := True;
                exit;
             end if;
@@ -628,7 +628,7 @@ package body BBChess.Self_Tests is
          Load (P, F);
          Assert (To_String (P) = F, "FEN round-trip must reproduce the string");
          Load (Q, To_String (P));
-         Assert (Q.Key = P.Key and then Q.Side = P.Side
+         Assert (Hash_Key (Q) = Hash_Key (P) and then Q.Side = P.Side
                  and then Q.Castle = P.Castle,
                  "FEN round-trip must reload the same position");
       end;
@@ -721,7 +721,7 @@ package body BBChess.Self_Tests is
       Load (P,
             "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
             & " w KQkq - 999999999 2147483647");
-      Assert (P.Halfmove = 999_999_999 and then P.Fullmove = 2_147_483_647,
+      Assert (Halfmove (P) = 999_999_999 and then Fullmove (P) = 2_147_483_647,
               "large counters still load");
 
       --  Round trips: Load (To_String (P)) reproduces the position and the
@@ -741,9 +741,9 @@ package body BBChess.Self_Tests is
       begin
          Load (P, F);
          Load (Q, To_String (P));
-         Assert (To_String (P) = F and then Q.Key = P.Key
-                 and then Q.Halfmove = P.Halfmove
-                 and then Q.Fullmove = P.Fullmove,
+         Assert (To_String (P) = F and then Hash_Key (Q) = Hash_Key (P)
+                 and then Halfmove (Q) = Halfmove (P)
+                 and then Fullmove (Q) = Fullmove (P),
                  "large counters round-trip");
       end;
 
@@ -885,7 +885,11 @@ package body BBChess.Self_Tests is
                   end;
                end loop;
             end loop;
-            M.Material := Compute_Material (M);
+            Set_Derived_State (M,
+                               Hash_Key (M),
+                               Compute_Material (M),
+                               Halfmove (M),
+                               Fullmove (M));
             Assert (Static (M) = -Static (P),
                     "eval not symmetric for FEN " & Fen);
          end Check_Symmetry;
@@ -1189,13 +1193,13 @@ package body BBChess.Self_Tests is
                Saw_Promotion := True;
             end if;
             Make_Move (P, Moves (I), Undo);
-            if P.Material /= Compute_Material (P) then
+            if Material (P) /= Compute_Material (P) then
                Bad_Make := Bad_Make + 1;
             end if;
             Unmake_Move (P, Moves (I), Undo);
             if To_String (P) /= Before_Fen
-              or else P.Key /= Before.Key
-              or else P.Material /= Compute_Material (P) then
+              or else Hash_Key (P) /= Hash_Key (Before)
+              or else Material (P) /= Compute_Material (P) then
                Bad_Unmake := Bad_Unmake + 1;
             end if;
          end;
@@ -1568,8 +1572,8 @@ package body BBChess.Self_Tests is
          Found : Boolean := False;
       begin
          Load (Pos, "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1");
-         Keys (0) := Pos.Key;
-         Keys (1) := Pos.Key;   -- the current position "already seen twice"
+         Keys (0) := Hash_Key (Pos);
+         Keys (1) := Hash_Key (Pos);   -- the current position "already seen twice"
          Set_Game_History (Keys, 2);
          Best := Best_Move (Pos, 4);
          Generate_Legal_Moves (Pos, List, Count);
