@@ -113,36 +113,66 @@ procedure BabaChess is
       L_Last : Natural;
       Pos  : Position_Type;
    begin
-      Ada.Text_IO.Open (F, Ada.Text_IO.In_File, File_Name);
+      begin
+         Ada.Text_IO.Open (F, Ada.Text_IO.In_File, File_Name);
+      exception
+         when Ada.IO_Exceptions.Name_Error
+            | Ada.IO_Exceptions.Use_Error =>
+            Ada.Text_IO.Put_Line
+              ("error: cannot open eval-fens file: " & File_Name);
+            Ada.Command_Line.Set_Exit_Status (Ada.Command_Line.Failure);
+            return;
+      end;
+
       while not Ada.Text_IO.End_Of_File (F) loop
          Ada.Text_IO.Get_Line (F, Line, L_Last);
-         declare
-            S    : constant String := Line (1 .. L_Last);
-            Semi : Natural := 0;
-         begin
-            for I in S'Range loop
-               if S (I) = ';' then
-                  Semi := I;
-                  exit;
-               end if;
-            end loop;
+         --  A line longer than the buffer would be read back as a second
+         --  (garbage) dataset entry; skip the remainder and report the
+         --  line as unparseable ("0"), preserving the one-output-per-line
+         --  alignment the tuner relies on.
+         if L_Last = Line'Last and then not Ada.Text_IO.End_Of_Line (F) then
+            Skip_Long : while not Ada.Text_IO.End_Of_File (F) loop
+               Ada.Text_IO.Get_Line (F, Line, L_Last);
+               exit Skip_Long when L_Last < Line'Last;
+            end loop Skip_Long;
+            Ada.Text_IO.Put_Line ("0");
+         else
             declare
-               Fen : constant String :=
-                 (if Semi = 0 then S else S (S'First .. Semi - 1));
+               S    : constant String := Line (1 .. L_Last);
+               Semi : Natural := 0;
             begin
-               if Fen'Length > 0 then
-                  begin
-                     Load (Pos, Fen);
-                     Ada.Text_IO.Put_Line (Integer'Image (Static (Pos)));
-                  exception
-                     when Constraint_Error =>
-                        Ada.Text_IO.Put_Line ("0");
-                  end;
-               end if;
+               for I in S'Range loop
+                  if S (I) = ';' then
+                     Semi := I;
+                     exit;
+                  end if;
+               end loop;
+               declare
+                  Fen : constant String :=
+                    (if Semi = 0 then S else S (S'First .. Semi - 1));
+               begin
+                  if Fen'Length > 0 then
+                     begin
+                        Load (Pos, Fen);
+                        Ada.Text_IO.Put_Line (Integer'Image (Static (Pos)));
+                     exception
+                        when Constraint_Error =>
+                           Ada.Text_IO.Put_Line ("0");
+                     end;
+                  end if;
+               end;
             end;
-         end;
+         end if;
       end loop;
       Ada.Text_IO.Close (F);
+   exception
+      when others =>
+         --  Whatever escapes mid-read, the descriptor must not leak; the
+         --  failure itself is not masked.
+         if Ada.Text_IO.Is_Open (F) then
+            Ada.Text_IO.Close (F);
+         end if;
+         raise;
    end Run_Eval_Fens;
 
 begin
@@ -223,7 +253,8 @@ begin
          end;
          Ada.Text_IO.Put_Line
            ("perft(" & Natural'Image (Depth) & ") = "
-            & Natural'Image (BBChess.Perft.Nodes (Pos, Depth)));
+            & BBChess.Perft.Count_Type'Image
+              (BBChess.Perft.Nodes (Pos, Depth)));
       end;
       return;
    end if;

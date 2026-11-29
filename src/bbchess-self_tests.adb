@@ -445,14 +445,14 @@ package body BBChess.Self_Tests is
       -- Perft validation (known CPW values).
       declare
          P        : Position_Type;
-         Expected : constant array (1 .. 5) of Natural :=
+         Expected : constant array (1 .. 5) of Count_Type :=
            (20, 400, 8_902, 197_281, 4_865_609);
       begin
          for D in 1 .. 5 loop
             P := Start_Position;
             Ada.Text_IO.Put_Line
               ("perft startpos depth" & Natural'Image (D)
-               & " = " & Natural'Image (Nodes (P, D)));
+               & " = " & Count_Type'Image (Nodes (P, D)));
             Assert (Nodes (P, D) = Expected (D), "startpos perft mismatch");
          end loop;
       end;

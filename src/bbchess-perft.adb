@@ -11,8 +11,8 @@ use BBChess.Movegen;
 package body BBChess.Perft is
 
    function Nodes (Position : in out Position_Type; Depth : in Natural)
-     return Natural is
-      Total : Natural := 0;
+     return Count_Type is
+      Total : Count_Type := 0;
    begin
       if Depth = 0 then
          return 1;
@@ -25,7 +25,7 @@ package body BBChess.Perft is
          Generate_Legal_Moves (Position, Moves, Count);
 
          if Depth = 1 then
-            return Count;
+            return Count_Type (Count);
          end if;
 
          for I in 1 .. Count loop

@@ -19,60 +19,16 @@ package body BBChess.Movegen is
       return Lowest_Bit (Piece_Board (Position, Make (Color, King)));
    end King_Square;
 
-   function Is_Attacked (Position : in Position_Type;
-                         Square   : in Square_Type;
-                         By       : in Color_Type;
-                         Occ      : in Bitboard) return Boolean
+   --  Shared core of the two attack queries: the bitboard of every piece of
+   --  By that attacks Square under the given occupancy. Is_Attacked (the
+   --  boolean) and Attackers_To (the set) are thin wrappers over it; the
+   --  merge was kept only after an interleaved A/B showed no measured
+   --  regression on the perft and search benchmarks.
+   function Attackers (Position : in Position_Type;
+                       Square   : in Square_Type;
+                       By       : in Color_Type;
+                       Occ      : in Bitboard) return Bitboard
    is
-   begin
-      -- Pawns: a White pawn attacks upward, so a White attacker of Square
-      -- sits on the squares a Black pawn standing on Square would attack
-      -- (and vice versa).
-      if By = White then
-         if (Pawn_Attacks (Black, Square) and Piece_Board (Position, White_Pawn)) /= 0 then
-            return True;
-         end if;
-      else
-         if (Pawn_Attacks (White, Square) and Piece_Board (Position, Black_Pawn)) /= 0 then
-            return True;
-         end if;
-      end if;
-
-      if (Knight_Attacks (Square) and Piece_Board (Position, Make (By, Knight))) /= 0 then
-         return True;
-      end if;
-
-      if (King_Attacks (Square) and Piece_Board (Position, Make (By, King))) /= 0 then
-         return True;
-      end if;
-
-      if (Bishop_Attacks (Square, Occ) and
-          (Piece_Board (Position, Make (By, Bishop)) or Piece_Board (Position, Make (By, Queen)))) /= 0 then
-         return True;
-      end if;
-
-      if (Rook_Attacks (Square, Occ) and
-          (Piece_Board (Position, Make (By, Rook)) or Piece_Board (Position, Make (By, Queen)))) /= 0 then
-         return True;
-      end if;
-
-      return False;
-   end Is_Attacked;
-
-   function Is_Attacked (Position : in Position_Type;
-                         Square   : in Square_Type;
-                         By       : in Color_Type) return Boolean is
-   begin
-      return Is_Attacked (Position, Square, By, Occupancy (Position));
-   end Is_Attacked;
-
-   -- Every piece of By that attacks Square (used for check detection and
-   -- check evasion).
-   function Attackers_To (Position : in Position_Type;
-                          Square   : in Square_Type;
-                          By       : in Color_Type) return Bitboard
-   is
-      Occ : constant Bitboard := Occupancy (Position);
    begin
       return
         (Pawn_Attacks (Opposite (By), Square)
@@ -87,7 +43,29 @@ package body BBChess.Movegen is
                      or Piece_Board (Position, Make (By, Queen))))
         or (King_Attacks (Square)
               and Piece_Board (Position, Make (By, King)));
-   end Attackers_To;
+   end Attackers;
+
+   function Is_Attacked (Position : in Position_Type;
+                         Square   : in Square_Type;
+                         By       : in Color_Type;
+                         Occ      : in Bitboard) return Boolean
+   is
+     (Attackers (Position, Square, By, Occ) /= 0);
+
+   function Is_Attacked (Position : in Position_Type;
+                         Square   : in Square_Type;
+                         By       : in Color_Type) return Boolean is
+   begin
+      return Is_Attacked (Position, Square, By, Occupancy (Position));
+   end Is_Attacked;
+
+   -- Every piece of By that attacks Square (used for check detection and
+   -- check evasion).
+   function Attackers_To (Position : in Position_Type;
+                          Square   : in Square_Type;
+                          By       : in Color_Type) return Bitboard
+   is
+     (Attackers (Position, Square, By, Occupancy (Position)));
 
    function King_In_Check (Position : in Position_Type; Color : in Color_Type)
      return Boolean is

@@ -529,16 +529,23 @@ package body BBChess.Protocol is
    ------------------
 
    --  "go perft N": per-root-move leaf counts then the total, the layout other
-   --  engines print. Perft.Nodes returns a Natural, so a depth whose count
-   --  exceeds 2**31 is refused rather than reported wrong.
+   --  engines print. Perft.Nodes counts on 64 bits, so no depth in the
+   --  1..7 runaway guard can wrap the total (the cap stays as a guard
+   --  against accidental multi-hour runs, not as an overflow bound).
    procedure Handle_UCI_Perft (Depth : in Natural) is
+      use type BBChess.Perft.Count_Type;
       Work  : Position_Type := Pos;
-      Total : Natural := 0;
+      Total : BBChess.Perft.Count_Type := 0;
 
-      function Img (N : in Natural) return String is
-         S : constant String := Natural'Image (N);
+      function Img (N : in BBChess.Perft.Count_Type) return String is
+         --  A modular type's 'Image carries no sign space (unlike Natural);
+         --  strip the leading space only when there is one.
+         S : constant String := BBChess.Perft.Count_Type'Image (N);
       begin
-         return S (S'First + 1 .. S'Last);
+         if S'Length > 0 and then S (S'First) = ' ' then
+            return S (S'First + 1 .. S'Last);
+         end if;
+         return S;
       end Img;
    begin
       if Depth = 0 or else Depth > 7 then
@@ -554,7 +561,7 @@ package body BBChess.Protocol is
          for I in 1 .. Count loop
             declare
                Undo : Undo_Info;
-               N    : Natural;
+               N    : BBChess.Perft.Count_Type;
             begin
                Make_Move (Work, Moves (I), Undo);
                N := BBChess.Perft.Nodes (Work, Depth - 1);
@@ -565,7 +572,9 @@ package body BBChess.Protocol is
          end loop;
       end;
       Emit ("info string nodes searched " & Img (Total));
-      Emit ("info string perft " & Img (Depth) & " " & Img (Total));
+      Emit ("info string perft "
+            & Img (BBChess.Perft.Count_Type (Depth))
+            & " " & Img (Total));
    end Handle_UCI_Perft;
 
    -----------------
