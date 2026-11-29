@@ -4003,3 +4003,34 @@ l'état d'entrée, `Contract_Cases` pour ce qui ne dépend que de paramètres `i
   `-gnatwe` sur `obj/` nettoyé : zéro avertissement ;
 - perft : suite CPW **30/30** avec les contrats actifs (build debug) ;
 - benches : **467 051 / 1 809 934 / 4 767 382**, inchangés.
+
+## 114. Découpage des self-tests en paquets enfants
+
+Le corps `bbchess-self_tests.adb` (2 203 lignes, plus gros fichier du dépôt)
+mélangeait trente procédures de test : perft, Zobrist, FEN, évaluation,
+recherche, livre, TT, SMP, texte. Il est remplacé par une façade de 58 lignes
+(`Run` + compteurs) et sept paquets enfants, un par domaine :
+
+| Paquet | Lignes | Contenu |
+|---|---|---|
+| `Self_Tests.Board` | 508 | primitives, make/unmake, contrats, perft |
+| `Self_Tests.Search` | 486 | recherche, MultiPV, racine nulle, 50 coups, horloges, répétition |
+| `Self_Tests.Eval` | 428 | évaluation, décomposition, échelles, paramètres, matériel |
+| `Self_Tests.Position` | 349 | Zobrist, coups empaquetés, FEN, en passant |
+| `Self_Tests.Tables` | 305 | SEE, Polyglot, encodage TT, Syzygy |
+| `Self_Tests.Text` | 178 | texte, arguments de threads, `Gives_Check` |
+| `Self_Tests.Smp` | 116 | Lazy SMP |
+
+L'ordre d'exécution de référence est conservé (Protocol, Board, Position, Eval,
+Search, Tables, Smp, Text), donc la sortie et les compteurs sont identiques :
+**322/322** en release/portable, **335/335** en debug/checked. Les `with`/`use`
+de chaque enfant ont été réduits à ceux qu'il référence (`-gnatwu` fait partie
+de `-gnatwa` : un `with` inutile casse la porte `-gnatwe`).
+
+Deux enseignements de mécanique Ada :
+- `separate (Parent)` exige **un fichier par sous-programme** (`parent-nom.adb`) :
+  un « bloc » de sept fonctions ne peut pas former une seule sous-unité, d'où
+  le choix de paquets enfants ici (les tests n'ont pas besoin de l'état privé
+  de la recherche, contrairement à l'ordonnancement qui reste dans le corps).
+- Une procédure appelée par le `Run` du même corps doit être déclarée avant :
+  `Run` va donc en fin de paquet, après les tests.

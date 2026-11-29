@@ -21,7 +21,7 @@ Zobrist, allers-retours de coups empaquetés, validation FEN, cohérence de la
 recherche, répétition et SEE. Un seul échec doit tout arrêter. BabaChess la lance
 avec `./bin/babachess --selftest` (322 vérifications en release/portable, 335
 avec assertions, code de sortie non nul en cas d'échec), pilotée par
-`BBChess.Self_Tests` (`src/bbchess-self_tests.adb`) et
+`BBChess.Self_Tests` (un paquet enfant par domaine, `src/bbchess-self-tests*.adb`) et
 comptée par `BBChess.Test_Harness` ; `scripts/perft_suite.sh` compare le perft, et
 `--perft <FEN> <profondeur>` l'expose en usage manuel.
 
@@ -149,7 +149,7 @@ Le flux de travail est une boucle : changer le code, construire `release`, lance
 `./bin/babachess --selftest`, comparer `--bench 9`, puis décider avec
 `scripts/sprt.sh` en passant le binaire précédent comme référence. Les fichiers
 qui soutiennent tout cela sont `BBChess.Self_Tests`
-(`src/bbchess-self_tests.adb`), `scripts/perft_suite.sh`, `scripts/sym_check.py`,
+(`src/bbchess-self-tests*.adb`), `scripts/perft_suite.sh`, `scripts/sym_check.py`,
 `scripts/sprt.sh`, `scripts/texel.py` et `scripts/spsa.py`. Chaque instrument est
 décrit dans `src/doc/outils-et-tests-fr.md`.
 
@@ -158,8 +158,9 @@ décrit dans `src/doc/outils-et-tests-fr.md`.
 - `src/doc/outils-et-tests-fr.md` : la documentation de référence des outils de test
   et de mesure (`--selftest`, perft, `--bench`, `--eval-fens`, `--params`, SPRT,
   tuners).
-- `src/bbchess-self_tests.adb` : la batterie interne (`BBChess.Self_Tests`),
-  lancée par `--selftest` et comptée par `BBChess.Test_Harness`.
+- `src/bbchess-self-tests*.adb` : la batterie interne (`BBChess.Self_Tests`, un
+  paquet enfant par domaine), lancée par `--selftest` et comptée par
+  `BBChess.Test_Harness`.
 - `AGENTS.md` : les modes de construction, la règle d'or, et la façon de lancer
   le banc et les matchs.
 - `scripts/` : `perft_suite.sh`, `sym_check.py`, `sprt.sh`, `texel.py` et

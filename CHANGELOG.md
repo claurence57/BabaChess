@@ -34,6 +34,10 @@
   resté dans le `Pre`, et les cases ne lisent que le paramètre `in` `Move`.
   À retenir pour tout contrat futur : `Pre` pour l'état d'entrée, cases pour
   les obligations portant sur des paramètres `in`.
+- **Self-tests découpés.** `bbchess-self_tests.adb` (2 203 lignes) devient une
+  façade de 58 lignes plus sept paquets enfants par domaine (Board, Position,
+  Eval, Search, Tables, Text, Smp) ; ordre d'exécution et compteurs inchangés
+  (322/335), `with`/`use` réduits au strict nécessaire.
 - **Rupture 2.x dans la documentation.** Le README et le guide portent un
   bandeau « 2.x » et renvoient à la ligne 1.x figée sur `main` ; le tag
   `v1.x-final` marque le commit gelé, ce qui conserve l'historique 1.x sans
