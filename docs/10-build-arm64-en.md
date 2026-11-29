@@ -137,7 +137,9 @@ difference.
 Reproducibility: from a plain archive of the commit (`git archive HEAD`),
 `make test` passes on x86-64 and the cross sequence of 10.3 produces an
 ARM64 binary that passes 322/322 under qemu. No unversioned file is needed;
-the binary itself is deliberately not versioned.
+the binary itself is deliberately not versioned. The `arm64-cross` CI job
+(`.github/workflows/ci.yml`) replays that build and self-test under qemu on
+every push; it publishes nothing.
 
 ## 10.6 Known limits
 

@@ -177,10 +177,11 @@ safety, phase, ...). The `info` line carries `depth`, `seldepth`, `multipv`,
   zone it may take a longer route and miss wins a DTZ-aware engine would
   convert. Since 1.2.0 a DTZ root probe exists behind `S_SYZYGY_ROOT 1`
   (`--params`), off by default (see `DEVELOPMENT.md` §78).
-- **Transposition table assumes the x86-64 memory model.** The lock-free shared
-  TT relies on x86-64 total-store-order semantics (three `pragma Atomic`, no
-  explicit barriers) and is **not portable** to ARM or POWER. Releases are
-  x86-64 only.
+- **ARM64 builds use the software PEXT fallback** (~25% slower than the x86-64
+  release binary); validation so far ran under `qemu-user` — run `--selftest`
+  and an SMP campaign on real ARM64 hardware before distributing ARM64
+  binaries. (The lock-free TT is portable: the `Data`/`Key_Xor` pair is
+  self-verifying, see `docs/10-build-arm64-en.md` §10.4.)
 - **The `release` build requires BMI2/POPCNT**; use `portable` otherwise. PEXT
   is microcoded and slow on **AMD Zen 1/Zen 2**, where `portable` is often
   faster.

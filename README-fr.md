@@ -190,10 +190,12 @@ partir de la profondeur 8.
   plus long et manquer des gains qu'un moteur conscient du DTZ convertirait.
   Depuis 1.2.0, une sonde DTZ à la racine existe derrière `S_SYZYGY_ROOT 1`
   (`--params`), désactivée par défaut (voir `DEVELOPMENT.md` §78).
-- **La table de transposition suppose le modèle mémoire x86-64.** La TT partagée
-  sans verrou repose sur la sémantique total-store-order de x86-64 (trois
-  `pragma Atomic`, aucune barrière explicite) et n'est **pas portable** vers ARM
-  ou POWER. Les versions publiées sont x86-64 uniquement.
+- **Les compilations ARM64 passent par le repli logiciel de PEXT** (~25 % plus
+  lent que le binaire x86-64 release) ; la validation n'a eu lieu que sous
+  `qemu-user` — lancez `--selftest` et une campagne SMP sur du matériel ARM64
+  réel avant de distribuer des binaires ARM64. (La TT lock-free est portable :
+  le couple `Data`/`Key_Xor` s'auto-vérifie, voir
+  `docs/10-build-arm64-fr.md` §10.4.)
 - **La compilation `release` nécessite BMI2/POPCNT** ; utilisez `portable` sinon.
   PEXT est microcodé et lent sur **AMD Zen 1/Zen 2**, où `portable` est souvent
   plus rapide.

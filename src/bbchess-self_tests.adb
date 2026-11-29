@@ -14,6 +14,7 @@ with Ada.Command_Line;
 with Ada.Streams;
 with Ada.Streams.Stream_IO;
 with Ada.Directories;
+with Ada.Environment_Variables;
 
 use Ada.Real_Time;
 
@@ -1100,7 +1101,23 @@ package body BBChess.Self_Tests is
    procedure Test_Parameter_Validation is
       use BBChess.Eval.Tables;
       Saved : constant Param_Array := Params;
-      Path  : constant String := "obj/eval-invalid.params";
+
+      --  Scratch file for Load_Params: "$TMPDIR" when it is set, otherwise
+      --  the current directory. The path used to be
+      --  "obj/eval-invalid.params", which tied the test to the gprbuild
+      --  object directory, so --selftest failed from any other working
+      --  directory (a cross build, the CI job, a shell opened in /tmp).
+      function Scratch_File return String is
+         use Ada.Environment_Variables;
+         Name : constant String := "babachess-eval-invalid.params";
+      begin
+         if Exists ("TMPDIR") and then Value ("TMPDIR") /= "" then
+            return Ada.Directories.Compose (Value ("TMPDIR"), Name);
+         end if;
+         return Name;
+      end Scratch_File;
+
+      Path  : constant String := Scratch_File;
 
       procedure Rejected (Name : in String; Value : in Integer;
                           Label : in String) is

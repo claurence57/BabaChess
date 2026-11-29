@@ -139,7 +139,9 @@ portabilité, pas une différence acceptable.
 Reproductibilité : depuis une simple archive du commit (`git archive HEAD`),
 `make test` passe en x86-64 et la séquence croisée de 10.3 produit un binaire
 ARM64 qui passe 322/322 sous qemu. Aucun fichier non versionné n'est
-nécessaire ; le binaire, lui, n'est volontairement pas versionné.
+nécessaire ; le binaire, lui, n'est volontairement pas versionné. Le job CI
+`arm64-cross` (`.github/workflows/ci.yml`) rejoue cette compilation et ce
+self-test sous qemu à chaque push ; il ne publie rien.
 
 ## 10.6 Limites connues
 

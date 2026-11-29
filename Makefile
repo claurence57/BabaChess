@@ -128,7 +128,11 @@ checked:
 	@echo "   -> $(EXE)"
 
 portable:
+ifeq ($(TARGET),aarch64)
+	@echo "== BabaChess portable (generic) =="
+else
 	@echo "== BabaChess portable (generic x86-64) =="
+endif
 	$(call do_build,portable)
 	@echo "   -> $(EXE)"
 
