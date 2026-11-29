@@ -123,7 +123,7 @@ package body BBChess.Eval is
       -- logarithmic (Kogge-Stone) fill instead of seven sequential shifts:
       -- the doubling shifts 1, 2, 4 ranks cover every distance up to 7, and
       -- the final one-rank shift drops the unshifted copy. The OR of shifted
-      -- sets is exact, so the result equals the former loop's.
+      -- sets is exact, so the result equals a straightforward loop's.
       if Color = White then
          Wide := Wide or South_1 (Wide);
          Wide := Wide or (Wide / 65536);
@@ -416,8 +416,8 @@ package body BBChess.Eval is
             -- Pawn shield per wing file: the frontmost pawn's own row (the
             -- minimum over the file) decides the bonus. Rows 1..3 are tested
             -- from the front; a pawn on own row 0 suppresses the bonus and
-            -- rows 4..7 earn none, matching the former minimum scan. A file
-            -- without any own pawn is open.
+            -- rows 4..7 earn none, matching a minimum taken over the file. A
+            -- file without any own pawn is open.
             for F in Lo .. Hi loop
                declare
                   Pf : constant Bitboard := Own_Wing and File_Mask (F);
@@ -706,7 +706,7 @@ package body BBChess.Eval is
          -- Per-file presence collapse: OR the eight ranks of each file into
          -- the low byte (square = Rank*8+File, so a right shift by 8*k brings
          -- rank r to r-k). Bit f is set iff the file holds at least one own
-         -- pawn. This replaces the former eight per-file popcounts.
+         -- pawn, so the eight per-file popcounts collapse into one OR.
          Files_Byte : Bitboard;
          Num_Files  : Natural;
          Iso_Files  : Bitboard;

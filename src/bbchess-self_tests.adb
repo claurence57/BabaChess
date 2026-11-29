@@ -1611,7 +1611,7 @@ package body BBChess.Self_Tests is
          Reset_Search;
       end;
       -- A full Search_Request honours the soft clock even with a node cap.
-      -- With the former overload split, Cap > 0 silently replaced Soft by Hard.
+      -- Regression: a Cap > 0 must not silently replace Soft by Hard.
       declare
          Start_T : constant Time := Clock;
          Pos     : constant Position_Type := Start_Position;

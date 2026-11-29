@@ -68,9 +68,9 @@ package body BBChess.Search is
    Max_Ply        : constant := 128;
 
    -- Tunable search parameters (declared in the spec, see the Set / Load /
-   -- Dump interface). The defaults of the original constants are the former
-   -- hard-coded values; the experimental features at the end are documented
-   -- at their defaults below.
+   -- Dump interface). The defaults are the tuned values of the reference
+   -- build; the experimental features at the end are documented at their
+   -- defaults below.
    Search_Params : Search_Param_Array :=
      (S_Futility_Margin      => 180,
       S_Futility_Base        => 120,
@@ -227,8 +227,8 @@ package body BBChess.Search is
       S_Syzygy_Root_Min_Hm   => 100,
       S_Contempt             => 100);
 
-   -- Named constants used by the rest of the search (the former hard-coded
-   -- constants, now renames of the parameter table entries).
+   -- Named constants used by the rest of the search: renames of the
+   -- parameter table entries.
    Delta_Margin        : Score_Type
      renames Search_Params (S_Delta_Margin);
    Max_Q_Depth         : Score_Type

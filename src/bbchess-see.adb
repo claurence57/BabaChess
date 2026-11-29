@@ -7,8 +7,8 @@
 --  answer. The occupancy is therefore always up to date, which makes x-ray
 --  (sliding) attackers appear as soon as the piece in front of them is gone.
 --  The sequence is generated forward once (Exchange), then folded backward
---  from the deepest reply with the same "a side may decline" rule the former
---  recursion used.
+--  from the deepest reply with the same "a side may decline" rule as the
+--  recursive formulation.
 --
 --  The working copy only needs the twelve piece bitboards, the total
 --  occupancy and the two colour occupancies: the exchange never looks at the

@@ -17,7 +17,7 @@ package BBChess.Protocol.UCI is
 
    --  Parameters of a "go" command. Both clocks are returned: the caller picks
    --  the one matching the side to move (wtime/winc for White, btime/binc for
-   --  Black), exactly as the former inline command loop did.
+   --  Black), which is what the in-tree loop applies.
    type Go_Params is
       record
          Wtime        : Duration := 0.0;

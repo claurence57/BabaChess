@@ -1,9 +1,9 @@
 --
 --  BabaChess : protocol driver (body)
 --
---  This is the former command loop of babachess.adb, moved here almost
---  verbatim: the session state and the dispatch are unchanged, only the
---  output goes through the installed Line_Writer instead of Ada.Text_IO.
+--  The command loop lives here rather than in babachess.adb: the session
+--  state and the dispatch are the driver's business, and the output goes
+--  through the installed Line_Writer instead of Ada.Text_IO.
 --
 
 with Ada.Characters.Handling;
@@ -745,8 +745,8 @@ package body BBChess.Protocol is
             elsif Cmd = "quit" or else Cmd = "exit" then
                Quit := True;
 
-            --  Anything else (including the former XBoard commands) is
-            --  ignored: the engine speaks UCI only.
+            --  Anything else (including XBoard commands) is ignored: the
+            --  engine speaks UCI only.
             end if;
          end;
       end;
