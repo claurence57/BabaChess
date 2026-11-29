@@ -8,6 +8,7 @@
 
 with Ada.Streams;
 with Ada.Streams.Stream_IO;
+with Ada.IO_Exceptions;
 with Ada.Unchecked_Deallocation;
 with Ada.Numerics.Discrete_Random;
 
@@ -276,71 +277,110 @@ package body BBChess.Polyglot is
       begin
          Open (F, In_File, File_Name);
       exception
-         when others => return File_Not_Found;
+         when Ada.IO_Exceptions.Name_Error
+            | Ada.IO_Exceptions.Use_Error
+            | Ada.IO_Exceptions.Device_Error =>
+            return File_Not_Found;
       end;
 
-      Size := Stream_IO.Size (F);
+      --  Open succeeded: from here on, every abnormal exit must close the
+      --  descriptor and drop any partial book. Expected I/O and storage
+      --  failures become a status; anything else is re-raised after the
+      --  cleanup, so a programming error is never masked -- and never leaks.
+      begin
+         Size := Stream_IO.Size (F);
 
-      --  A valid Polyglot book is a whole number of 16-byte entries: at
-      --  least one, and never a trailing partial entry (a truncated or
-      --  corrupt file). Reject such a file instead of parsing garbage.
-      if Size = 0 then
+         --  A valid Polyglot book is a whole number of 16-byte entries: at
+         --  least one, never a trailing partial entry (a truncated or
+         --  corrupt file) and never more entries than the table can hold.
+         --  Reject such a file instead of parsing garbage.
+         if Size = 0 then
+            Close (F);
+            return Empty_File;
+         elsif Size < Entry_Size then
+            Close (F);
+            return Truncated;
+         elsif Size mod Entry_Size /= 0 then
+            Close (F);
+            return Bad_Size;
+         elsif Size / Entry_Size > Count (Natural'Last) then
+            Close (F);
+            return Too_Large;
+         end if;
+         N := Natural (Size / Entry_Size);
+
+         Book := new Book_Array (0 .. N - 1);
+         for I in 0 .. N - 1 loop
+            declare
+               Buf  : Stream_Element_Array (1 .. Entry_Size);
+               Off  : Stream_Element_Offset := 1;
+               Last : Stream_Element_Offset;
+            begin
+               while Off <= Entry_Size loop
+                  Read (F, Buf (Off .. Entry_Size), Last);
+                  --  Read returns fewer elements only at end of file; without
+                  --  this guard Off would stop advancing and the loop would
+                  --  spin. A short read here contradicts the size we
+                  --  validated above: treat it as an I/O error rather than
+                  --  parse stale bytes.
+                  if Last < Off then
+                     Status := Read_Error;
+                     exit;
+                  end if;
+                  Off := Last + 1;
+               end loop;
+               exit when Status /= Loaded;
+
+               Book (I).Key := 0;
+               for J in 0 .. 7 loop
+                  Book (I).Key :=
+                    Book (I).Key * 256
+                    + Bitboard (Buf (Stream_Element_Offset (J + 1)));
+               end loop;
+               --  Polyglot move encoding: exactly 16 bits (two bytes), of
+               --  which the low 3 are the promotion and the next two the
+               --  "from"/"to" halves; the value cannot exceed 65535 by
+               --  construction. Decode re-checks the move against the
+               --  position, so a stale entry is rejected rather than played.
+               Book (I).Move :=
+                 Natural (Buf (9)) * 256 + Natural (Buf (10));
+               Book (I).Weight :=
+                 Natural (Buf (11)) * 256 + Natural (Buf (12));
+            end;
+         end loop;
+
          Close (F);
-         return Empty_File;
-      elsif Size < Entry_Size then
-         Close (F);
-         return Truncated;
-      elsif Size mod Entry_Size /= 0 then
-         Close (F);
-         return Bad_Size;
-      end if;
-      N := Natural (Size / Entry_Size);
+         if Status /= Loaded then
+            --  Do not keep a half-read book.
+            Close_Book;
+            return Status;
+         end if;
+      exception
+         when Ada.IO_Exceptions.Device_Error
+            | Ada.IO_Exceptions.Data_Error
+            | Ada.IO_Exceptions.End_Error
+            | Ada.IO_Exceptions.Mode_Error =>
+            if Is_Open (F) then
+               Close (F);
+            end if;
+            Close_Book;
+            return Read_Error;
+         when Storage_Error =>
+            if Is_Open (F) then
+               Close (F);
+            end if;
+            Close_Book;
+            return Too_Large;
+         when others =>
+            --  A programming error is not masked, but the descriptor and
+            --  the partial book must not leak either.
+            if Is_Open (F) then
+               Close (F);
+            end if;
+            Close_Book;
+            raise;
+      end;
 
-      Book := new Book_Array (0 .. N - 1);
-      for I in 0 .. N - 1 loop
-         declare
-            Buf  : Stream_Element_Array (1 .. Entry_Size);
-            Off  : Stream_Element_Offset := 1;
-            Last : Stream_Element_Offset;
-         begin
-            while Off <= Entry_Size loop
-               Read (F, Buf (Off .. Entry_Size), Last);
-               --  Read returns fewer elements only at end of file; without
-               --  this guard Off would stop advancing and the loop would spin.
-               --  A short read here contradicts the size we validated above:
-               --  treat it as an I/O error rather than parse stale bytes.
-               if Last < Off then
-                  Status := Read_Error;
-                  exit;
-               end if;
-               Off := Last + 1;
-            end loop;
-            exit when Status /= Loaded;
-
-            Book (I).Key := 0;
-            for J in 0 .. 7 loop
-               Book (I).Key :=
-                 Book (I).Key * 256
-                 + Bitboard (Buf (Stream_Element_Offset (J + 1)));
-            end loop;
-            --  Polyglot move encoding: exactly 16 bits (two bytes), of which
-            --  the low 3 are the promotion and the next two the "from"/"to"
-            --  halves; the value cannot exceed 65535 by construction. Decode
-            --  re-checks the move against the position, so a stale entry is
-            --  rejected rather than played.
-            Book (I).Move :=
-              Natural (Buf (9)) * 256 + Natural (Buf (10));
-            Book (I).Weight :=
-              Natural (Buf (11)) * 256 + Natural (Buf (12));
-         end;
-      end loop;
-
-      Close (F);
-      if Status /= Loaded then
-         --  Do not keep a half-read book.
-         Close_Book;
-         return Status;
-      end if;
       Random_Weight.Reset (Gen);
       return Loaded;
    end Open_Book;
@@ -354,6 +394,8 @@ package body BBChess.Polyglot is
          when Empty_File     => return "book is empty: " & File_Name;
          when Truncated      => return "book is truncated: " & File_Name;
          when Bad_Size       => return "book size is not a multiple of 16: "
+                                        & File_Name;
+         when Too_Large      => return "book is too large to load: "
                                         & File_Name;
          when Read_Error     => return "book read error: " & File_Name;
       end case;

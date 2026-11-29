@@ -22,14 +22,22 @@ package BBChess.Polyglot is
       Empty_File,      -- zero-length file
       Truncated,       -- shorter than one 16-byte entry
       Bad_Size,        -- size is not a multiple of the 16-byte entry size
+      Too_Large,       -- more entries than the addressable table, or the
+                       -- allocation failed (out of memory)
       Read_Error);     -- a short read / I/O error while loading
 
    function Open_Book (File_Name : in String) return Load_Status;
    -- Load a Polyglot .bin book into memory. Any previously loaded book is
-   -- released first. Returns Loaded on success, or the precise reason the file
-   -- was rejected. The book parser never raises and never lets a malformed
-   -- file yield a crash or an illegal move: only well-formed 16-byte entries
-   -- are stored, and Probe re-validates every move against the position.
+   -- released first. Returns Loaded on success, or the precise reason the
+   -- file was rejected. The book parser never lets a malformed file yield a
+   -- crash or an illegal move: only well-formed 16-byte entries are stored,
+   -- and Probe re-validates every move against the position. Expected
+   -- failures -- open, size, short read, I/O errors and out-of-memory
+   -- conditions -- are converted into a status and never escape: the file
+   -- descriptor is closed and any partially loaded book is released on
+   -- every exit, normal or abnormal. Only a programming error can escape
+   -- (it is re-raised after that same cleanup, so it is never masked -- and
+   -- never leaks either).
 
    function Status_Message (Status : in Load_Status; File_Name : in String)
      return String;

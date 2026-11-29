@@ -1641,6 +1641,30 @@ package body BBChess.Self_Tests is
          Assert (not BBChess.Polyglot.Book_Loaded,
                  "book: rejected file leaves no book");
 
+         -- A failed reload must release the previously loaded book: load a
+         -- valid single-entry book, then re-open the bad file and check that
+         -- nothing is left (the previous book is dropped first, and the
+         -- rejected one is never installed).
+         declare
+            F : File_Type;
+         begin
+            Create (F, Out_File, Path);
+            for I in 1 .. 16 loop
+               Write (F, (1 => 0));
+            end loop;
+            Close (F);
+         end;
+         Assert (BBChess.Polyglot.Open_Book (Path) = BBChess.Polyglot.Loaded,
+                 "book: a valid 16-byte entry loads for the reload case");
+         Assert (BBChess.Polyglot.Book_Loaded,
+                 "book: loaded flag set before the failed reload");
+         Write_Bytes (40, 16#AA#);
+         Assert (BBChess.Polyglot.Open_Book (Path)
+                 = BBChess.Polyglot.Bad_Size,
+                 "book: the failed reload is reported");
+         Assert (not BBChess.Polyglot.Book_Loaded,
+                 "book: a failed reload releases the previous book");
+
          -- A well-formed single-entry book is accepted, and a probe of an
          -- unrelated position finds nothing (no crash, no illegal move).
          declare
