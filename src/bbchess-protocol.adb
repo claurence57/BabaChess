@@ -75,6 +75,12 @@ package body BBChess.Protocol is
    --  computed; the UCI "Move Overhead" option sets it in milliseconds.
    Move_Overhead : Duration := 0.010;
 
+   --  Advertised UCI option ranges: the single source for both the
+   --  "option" lines of the handshake and the handlers' clamps below.
+   Max_Overhead_Ms : constant := 5_000;
+   Min_Elo         : constant := 1_200;
+   Max_Elo         : constant := 2_800;
+
    Book_Max_Ply : constant := 16;
    Own_Book     : Boolean := True;
 
@@ -97,7 +103,7 @@ package body BBChess.Protocol is
       300_000, 1_000_000, 3_000_000, 10_000_000);
 
    function Nodes_For_Elo (Elo : in Natural) return Node_Count_Type is
-      E     : constant Natural := Natural'Max (1_200, Natural'Min (2_800, Elo));
+      E     : constant Natural := Natural'Max (Min_Elo, Natural'Min (Max_Elo, Elo));
       Idx   : constant Natural := E / 200 - 6;
       Rest  : constant Natural := E mod 200;
    begin
@@ -582,7 +588,8 @@ package body BBChess.Protocol is
             & " min 1 max 1024");
       Emit ("option name Clear Hash type button");
       Emit ("option name Threads type spin default 1 min 1 max 16");
-      Emit ("option name Move Overhead type spin default 10 min 0 max 5000");
+      Emit ("option name Move Overhead type spin default 10 min 0 max "
+            & Trim_Both (Natural'Image (Max_Overhead_Ms)));
       Emit ("option name OwnBook type check default true");
       Emit ("option name BookFile type string default books/book.bin");
       Emit ("option name SyzygyPath type string default <empty>");
@@ -591,7 +598,9 @@ package body BBChess.Protocol is
       Emit ("option name MultiPV type spin default 1 min 1 max "
             & Trim_Both (Natural'Image (Max_MultiPV)));
       Emit ("option name UCI_LimitStrength type check default false");
-      Emit ("option name UCI_Elo type spin default 2800 min 1200 max 2800");
+      Emit ("option name UCI_Elo type spin default 2800 min "
+            & Trim_Both (Natural'Image (Min_Elo)) & " max "
+            & Trim_Both (Natural'Image (Max_Elo)));
       Emit ("uciok");
    end UCI_Handshake;
 
@@ -634,7 +643,9 @@ package body BBChess.Protocol is
          Reset_Search;
       elsif Key = "moveoverhead" and then Opt.Is_Value then
          Move_Overhead :=
-           Duration (Natural'Min (5_000, UCI.Parse_Natural (Value, 10))) / 1000.0;
+           Duration
+             (Natural'Min (Max_Overhead_Ms,
+                          UCI.Parse_Natural (Value, 10))) / 1000.0;
       elsif Key = "threads" and then Opt.Is_Value then
          Set_Threads (UCI.Parse_Natural (Value, 1));
       elsif Key = "ownbook" and then Opt.Is_Value then
@@ -654,7 +665,8 @@ package body BBChess.Protocol is
          Limit_Strength := To_Lower (Value) = "true";
       elsif Key = "uci_elo" and then Opt.Is_Value then
          Elo_Limit := Natural'Max
-           (1_200, Natural'Min (2_800, UCI.Parse_Natural (Value, 2_800)));
+           (Min_Elo,
+            Natural'Min (Max_Elo, UCI.Parse_Natural (Value, 2_800)));
       end if;
    end Handle_UCI_Setoption;
 
@@ -672,7 +684,7 @@ package body BBChess.Protocol is
       declare
          Cmd_Buf : String (1 .. 64);
          Cmd_L   : Natural;
-         Par_Buf : String (1 .. 8192);
+         Par_Buf : String (1 .. Max_Uci_Line);
          Par_L   : Natural;
       begin
          Split_Command (Trimmed, Cmd_Buf, Cmd_L, Par_Buf, Par_L);

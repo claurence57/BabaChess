@@ -85,13 +85,21 @@ package body BBChess.Protocol.UCI is
               (if I < N then Token (Parameter, I + 1) else "");
          begin
             if Name = "wtime" then
-               Result.Wtime := Parse_Duration (Next, 0.0) / 1000.0;
+              --  A negative remaining time or increment is meaningless in
+              --  UCI; clamp it here at the boundary so the allocation
+              --  preconditions (Clock_Left > 0, Increment >= 0 on
+              --  Clock_Based) hold by construction for every later call.
+              Result.Wtime :=
+                Duration'Max (0.0, Parse_Duration (Next, 0.0) / 1000.0);
             elsif Name = "btime" then
-               Result.Btime := Parse_Duration (Next, 0.0) / 1000.0;
+              Result.Btime :=
+                Duration'Max (0.0, Parse_Duration (Next, 0.0) / 1000.0);
             elsif Name = "winc" then
-               Result.Winc := Parse_Duration (Next, 0.0) / 1000.0;
+              Result.Winc :=
+                Duration'Max (0.0, Parse_Duration (Next, 0.0) / 1000.0);
             elsif Name = "binc" then
-               Result.Binc := Parse_Duration (Next, 0.0) / 1000.0;
+              Result.Binc :=
+                Duration'Max (0.0, Parse_Duration (Next, 0.0) / 1000.0);
             elsif Name = "movestogo" then
                Result.Movestogo := Parse_Natural (Next, 0);
             elsif Name = "movetime" then

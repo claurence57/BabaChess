@@ -257,7 +257,7 @@ package body BBChess.Eval is
 
    -- Game phase from the remaining material (0 = pure endgame,
    -- 100 = full opening). Mirrors the classic phase count.
-   function Game_Phase (Position : in Position_Type) return Natural is
+   function Game_Phase (Position : in Position_Type) return Phase_Type is
       P : Natural;
    begin
       -- Both colors share each kind so a single popcount per kind is enough

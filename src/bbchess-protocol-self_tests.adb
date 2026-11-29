@@ -255,6 +255,21 @@ package body BBChess.Protocol.Self_Tests is
                  "position: bad FEN reported with its reason");
       end;
 
+      --  A FEN longer than the 256-character protocol buffer is reported
+      --  with an explicit length reason instead of a silent truncation.
+      Reset_Capture;
+      declare
+         Long : constant String :=
+           "position fen " & (1 .. 250 => '8')
+           & "/8/8/8/8/8/8/8 w - - 0 1";
+      begin
+         BBChess.Protocol.Process (Long);
+         Assert (N_Lines = 1
+                 and then Captured (1) =
+                   "info string bad FEN: FEN longer than 256 characters",
+                 "position: an over-long FEN is reported explicitly");
+      end;
+
       -- setoption Threads is accepted without output.
       Reset_Capture;
       BBChess.Protocol.Process ("setoption name Threads value 3");

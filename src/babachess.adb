@@ -43,7 +43,12 @@ use BBChess.Text;
 
 procedure BabaChess is
 
-   Input_Line : String (1 .. 8192);
+   --  Sized by the protocol invariant: a UCI line is at most
+   --  Max_Uci_Line characters, and the main loop detects a longer one
+   --  (Get_Line cuts it) and skips the remainder with an explicit
+   --  diagnostic instead of letting the tail be read back as a bogus
+   --  command.
+   Input_Line : String (1 .. BBChess.Protocol.Max_Uci_Line);
    Last       : Natural;
 
    -- Fixed set of positions exercising the evaluation and the search. The
@@ -98,9 +103,13 @@ procedure BabaChess is
    -- Read one position per line ("FEN" or "FEN;result") and print the
    -- White-positive static evaluation, one integer per line. Used by the
    -- automatic tuner.
+   --  One line of a tuning dataset: a FEN (at most ~90 characters) plus an
+   --  optional ";result" suffix, well under this bound.
+   Max_Eval_Fens_Line : constant := 512;
+
    procedure Run_Eval_Fens (File_Name : in String) is
       F    : Ada.Text_IO.File_Type;
-      Line : String (1 .. 512);
+      Line : String (1 .. Max_Eval_Fens_Line);
       L_Last : Natural;
       Pos  : Position_Type;
    begin
@@ -299,8 +308,24 @@ begin
 
    Main_Loop : loop
       Ada.Text_IO.Get_Line (Input_Line, Last);
-      BBChess.Protocol.Process (Input_Line (1 .. Last));
-      exit Main_Loop when BBChess.Protocol.Exit_Requested;
+      --  Protocol invariant: a line is at most Max_Uci_Line characters.
+      --  Get_Line cuts a longer one and its tail would be read back as a
+      --  bogus command; detect the cut (buffer full and the end of line
+      --  not reached) and skip the remainder with an explicit diagnostic.
+      if Last = Input_Line'Last
+        and then not Ada.Text_IO.End_Of_Line
+      then
+         BBChess.Search.Locked_Put_Line
+           ("info string command line too long (max"
+            & Natural'Image (Input_Line'Last) & " characters)");
+         Skip_Long_Line : while not Ada.Text_IO.End_Of_File loop
+            Ada.Text_IO.Get_Line (Input_Line, Last);
+            exit Skip_Long_Line when Last < Input_Line'Last;
+         end loop Skip_Long_Line;
+      else
+         BBChess.Protocol.Process (Input_Line (1 .. Last));
+         exit Main_Loop when BBChess.Protocol.Exit_Requested;
+      end if;
    end loop Main_Loop;
 
    BBChess.Protocol.Shutdown;

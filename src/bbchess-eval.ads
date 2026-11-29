@@ -48,7 +48,11 @@ package BBChess.Eval is
 
    type Eval_Breakdown is array (Eval_Term) of Integer;
 
-   function Game_Phase (Position : in Position_Type) return Natural;
+   --  Constrained domain of the game phase: 100 = full opening, 0 = pure
+   --  endgame. Game_Phase returns exactly this range.
+   subtype Phase_Type is Integer range 0 .. 100;
+
+   function Game_Phase (Position : in Position_Type) return Phase_Type;
    -- Phase from the remaining material: 100 = full opening, 0 = pure endgame.
 
    function Breakdown (Position : in Position_Type;

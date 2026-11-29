@@ -14,7 +14,7 @@ begin
       I := 2;
    elsif T1 = "fen" then
       declare
-         Fen  : String (1 .. 256);
+         Fen  : String (1 .. Max_Fen_Length);
          L    : Natural := 0;
          Over : Boolean := False;
       begin
@@ -30,7 +30,8 @@ begin
             end;
          end loop;
          if Over then
-            Emit ("info string bad FEN");
+            Emit ("info string bad FEN: FEN longer than"
+                  & Natural'Image (Max_Fen_Length) & " characters");
             return;
          else
             begin

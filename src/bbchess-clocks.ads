@@ -70,14 +70,22 @@ package BBChess.Clocks is
 
    --  Clock-based budget.
    --    Clock_Left  remaining time of the engine (seconds, > 0)
-   --    Increment   per-move increment (seconds)
+   --    Increment   per-move increment (seconds, >= 0; the UCI parser clamps
+   --                a nonsensical negative value at the boundary)
    --    Moves_To_Go 0 = unknown (use Policy.Moves_Default), else the value
    --                announced by the GUI ("movestogo" / "level" moves).
-   --    Policy      moves-to-go estimate and the hard / increment fractions
+   --    Policy      moves-to-go estimate and the hard / increment fractions.
+   --
+   --  An exhausted clock is NOT a clock-based budget: Clock_Left <= 0, or a
+   --  move overhead that already covers the whole clock, is answered with
+   --  Immediate instead (see Time_For_Next_Move) -- a bounded search must
+   --  never run on a dead clock. The precondition states that contract.
    function Clock_Based (Clock_Left    : Duration;
                          Increment     : Duration;
                          Moves_To_Go   : Natural;
                          Policy        : Time_Policy := Default_Policy)
-     return Allocation;
+     return Allocation
+     with Pre  => Clock_Left > 0.0 and then Increment >= 0.0,
+          Post => Clock_Based'Result.Soft <= Clock_Based'Result.Hard;
 
 end BBChess.Clocks;

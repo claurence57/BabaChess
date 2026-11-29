@@ -31,6 +31,13 @@ package BBChess.Protocol is
 
    use BBChess.Board;
 
+   --  Protocol line invariants. A UCI line is at most Max_Uci_Line
+   --  characters (the main program sizes its input buffer with this) and a
+   --  FEN at most Max_Fen_Length; both limits are enforced with an explicit
+   --  diagnostic instead of a silent truncation.
+   Max_Uci_Line   : constant := 8192;
+   Max_Fen_Length : constant := 256;
+
    --  Where every protocol output line goes. Installed once by the caller.
    type Line_Writer is access procedure (S : in String);
 
