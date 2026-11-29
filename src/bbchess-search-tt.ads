@@ -7,8 +7,9 @@
 --  policy and the entry encoding; the search only probes and stores.
 --
 --  Split out of BBChess.Search so the table can be read -- and its encoding
---  tested -- on its own. The memory-model reasoning (x86-64 TSO, no ABA
---  window) is in the body, next to the code that relies on it.
+--  tested -- on its own. The memory-model reasoning (self-verifying key on
+--  x86-64 and AArch64, no ABA window) is in the body, next to the code that
+--  relies on it.
 --
 
 --  Score_Type / Mate_Score come from BBChess.Eval; the position, move and
