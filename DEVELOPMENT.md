@@ -4034,3 +4034,23 @@ Deux enseignements de mécanique Ada :
   de la recherche, contrairement à l'ordonnancement qui reste dans le corps).
 - Une procédure appelée par le `Run` du même corps doit être déclarée avant :
   `Run` va donc en fin de paquet, après les tests.
+
+## 115. Categorisation des paquets et extraction de la boucle d'itération
+
+- **`BBChess.Text` est `Preelaborate`.** Le paquet ne porte que la chaîne de
+  version et des helpers de texte : le déclarer pré-élaboré interdit qu'une
+  évolution y introduise du code d'élaboration (E/S, initialisation non
+  statique) sans que le compilateur le signale. `BBChess.Pieces` et
+  `BBChess.Clocks` étaient déjà `Pure` ; `Piece_Values`, `Tunable` et les
+  autres candidats échouent la categorisation parce que leur corps dépend de
+  `Text_IO` ou d'une unité non pré-élaborée — l'expérience a été faite, puis
+  annulée pour ces paquets.
+- **`Iterative_Search` sort du corps de `BBChess.Search`.** 221 lignes, un
+  seul sous-programme, donc une sous-unité légale (`separate` exige un fichier
+  par corps). `bbchess-search.adb` passe de 1 789 à 1 576 lignes ; la boucle de
+  profondeur, la fenêtre d'aspiration, la gestion MultiPV et le meilleur coup
+  final vivent désormais dans `bbchess-search-iterative_search.adb`, avec le
+  contexte de recherche resté dans le parent (état privé partagé).
+- Vérification : 322/322 release et portable, 335/335 debug et checked, suite
+  perft 30/30, benches **467 051 / 1 809 934 / 4 767 382** inchangés,
+  `-gnatwe` silencieux sur `obj/` nettoyé.
