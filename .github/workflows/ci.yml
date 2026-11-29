@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [ main, babachess-1.x, babachess-2.x ]
+    branches: [ main, babachess-2.x ]
   pull_request:
   workflow_dispatch:
 

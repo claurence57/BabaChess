@@ -30,8 +30,9 @@
   Polyglot ne demandent aucune retouche (endianness explicite, `memcpy` pour
   les accès non alignés, `__builtin_popcountll`).
 - **Documentation et branches.** `docs/10-build-arm64-fr.md` / `-en.md`
-  (build natif, croisé, validation, limites) ; `babachess-1.x` devient la ligne
-  de maintenance x86-64 et `babachess-2.x` le développement actif avec ARM64.
+  (build natif, croisé, validation, limites) ; `main` reste la ligne 1.x figée
+  (référence x86-64, correctifs seulement) et `babachess-2.x` devient le
+  développement actif avec ARM64.
 
 ## Unreleased — durcissement : horloge, FEN strict, ressources et contrats
 

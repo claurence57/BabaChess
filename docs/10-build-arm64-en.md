@@ -162,10 +162,9 @@ every push; it publishes nothing.
 
 | Branch | Role |
 |---|---|
-| `babachess-1.x` | x86-64 reference version, maintenance: bug fixes only |
-| `babachess-2.x` | active development, includes ARM64 support (this port) |
-| `main` | kept identical to `babachess-1.x` for the repository default branch |
+| `main` | frozen 1.x line: the x86-64 reference, bug fixes only (repository default branch) |
+| `babachess-2.x` | active development, includes ARM64 support (this port); advances `main` (tag `v2.0`) once stable |
 
 The 1.x line stays the strength reference; any measured behaviour change
-(search, evaluation) keeps going through the usual gates before being
-merged into `babachess-1.x`.
+(search, evaluation) is developed on `babachess-2.x`, goes through the usual
+gates, and only reaches `main` at a release.

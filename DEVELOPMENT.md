@@ -3891,9 +3891,10 @@ selon la sémantique du langage, tasking GNARL, Polyglot reconstruit sa clé
 octet par octet, Fathom décode par `stdendian.h` et `memcpy` — de sorte que le
 port ne touche que trois endroits : les options de compilation x86 du projet,
 l'absence de PEXT hors x86-64, et l'énoncé du modèle mémoire de la table de
-transposition. Branches : `babachess-1.x` (référence x86-64, correctifs
-seulement) et `babachess-2.x` (développement actif, ce port), `main` conservée
-à l'identique pour la branche par défaut du dépôt.
+transposition. Branches : `main` porte la ligne 1.x figée (référence x86-64,
+correctifs seulement) et `babachess-2.x` est le développement actif (ce port) ;
+la branche `babachess-1.x` ouverte pour le port a été supprimée une fois `main`
+et elle au même commit, pour ne garder qu'un seul nom par ligne.
 
 ### 112.2 Ce qui a changé
 
