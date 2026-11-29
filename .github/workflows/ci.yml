@@ -14,10 +14,17 @@ concurrency:
 permissions:
   contents: read
 
+# Pinned to 24.04 deliberately: the project's toolchain is GNAT 13 (13.3 on
+# the developer machines, 13.2 in this image) and the debug gate below turns
+# every warning into an error. ubuntu-latest moved to GNAT 14.3, whose
+# -Wtype-limits additions flag existing membership tests in
+# bbchess-movegen.ads, and dropped the qemu-user-static package name; bumping
+# the image is a deliberate task (fix or silence those warnings, adapt the
+# qemu package), not something a runner rollover should decide.
 jobs:
   build-and-test:
     name: build (debug/release/portable) + tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
@@ -77,7 +84,7 @@ jobs:
   # --sysroot wrapper because the toolchain is installed system-wide.
   arm64-cross:
     name: cross-build aarch64 + self-test under qemu
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
