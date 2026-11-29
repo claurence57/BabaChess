@@ -1,3 +1,5 @@
+with Ada.Exceptions;
+
 separate (BBChess.Protocol)
 
 procedure Apply_UCI_Position (Par : in String) is
@@ -34,8 +36,11 @@ begin
             begin
                Load (Pos, Fen (1 .. L));
             exception
-               when Constraint_Error =>
-                  Emit ("info string bad FEN");
+               when E : Constraint_Error =>
+                  --  The strict parser names the field and the rejected
+                  --  value; surface the reason instead of hiding it.
+                  Emit ("info string bad FEN: "
+                        & Ada.Exceptions.Exception_Message (E));
                   return;
             end;
          end if;

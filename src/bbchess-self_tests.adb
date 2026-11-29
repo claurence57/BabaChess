@@ -541,16 +541,123 @@ package body BBChess.Self_Tests is
       Ada.Text_IO.Put_Line ("FEN validation OK");
    end Test_Fen_Validation;
 
+   -------------------------------
+   --  Strict six-field parsing --
+   -------------------------------
+
+   --  The board field was already strict; the other fields used to be best
+   --  effort: any side token meant White, unknown castling characters and
+   --  malformed counters were silently dropped or reset to the defaults.
+   --  Every malformed field must now be rejected with a message naming it,
+   --  and a valid six-field FEN must survive the round trip.
+   procedure Test_Fen_Strict is
+      P : Position_Type;
+
+      procedure Must_Reject (Bad : in String; Message : in String) is
+         Rejected : Boolean := False;
+      begin
+         begin
+            Load (P, Bad);
+         exception
+            when Constraint_Error => Rejected := True;
+         end;
+         Assert (Rejected, Message);
+      end Must_Reject;
+   begin
+      --  Field 2: the side to move is exactly "w" or "b".
+      Must_Reject ("4k3/8/8/8/8/8/8/4K3 x - - 0 1",
+                   "FEN side 'x' must be rejected");
+      Must_Reject ("4k3/8/8/8/8/8/8/4K3 W - - 0 1",
+                   "FEN side 'W' must be rejected");
+      Must_Reject ("4k3/8/8/8/8/8/8/4K3 - - 0 1",
+                   "FEN with a missing side field must be rejected");
+
+      --  Field 3: castling is "-" or a subset of KQkq without duplicates.
+      Must_Reject ("r3k2r/8/8/8/8/8/8/R3K2R w KQx - 0 1",
+                   "FEN castling 'KQx' must be rejected");
+      Must_Reject ("r3k2r/8/8/8/8/8/8/R3K2R w KK - 0 1",
+                   "FEN castling 'KK' must be rejected");
+      Must_Reject ("r3k2r/8/8/8/8/8/8/R3K2R w -K - 0 1",
+                   "FEN castling '-K' must be rejected");
+
+      --  Fields 5 and 6: decimal counters, in range, without overflow.
+      Must_Reject ("4k3/8/8/8/8/8/8/4K3 w - - -1 1",
+                   "FEN halfmove '-1' must be rejected");
+      Must_Reject ("4k3/8/8/8/8/8/8/4K3 w - - abc 1",
+                   "FEN halfmove 'abc' must be rejected");
+      Must_Reject ("4k3/8/8/8/8/8/8/4K3 w - - 1_0 1",
+                   "FEN halfmove '1_0' must be rejected");
+      Must_Reject ("4k3/8/8/8/8/8/8/4K3 w - - 99999999999999999999 1",
+                   "FEN halfmove overflow must be rejected");
+      Must_Reject ("4k3/8/8/8/8/8/8/4K3 w - - 0 0",
+                   "FEN fullmove 0 must be rejected");
+      Must_Reject ("4k3/8/8/8/8/8/8/4K3 w - - 0 -2",
+                   "FEN fullmove '-2' must be rejected");
+      Must_Reject ("4k3/8/8/8/8/8/8/4K3 w - - 0",
+                   "FEN with a missing fullmove field must be rejected");
+
+      --  Exactly six fields: a seventh is malformed.
+      Must_Reject ("4k3/8/8/8/8/8/8/4K3 w - - 0 1 extra",
+                   "a seventh FEN field must be rejected");
+
+      --  Board controls (already strict, must stay so).
+      Must_Reject ("9k/8/8/8/8/8/8/K7 w - - 0 1",
+                   "a rank over eight squares must be rejected");
+      Must_Reject ("6k/8/8/8/8/8/8/K7 w - - 0 1",
+                   "a short rank must be rejected");
+
+      --  Controls: valid FENs still load, including all castling rights, a
+      --  real en-passant target and large counters.
+      Load (P, "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+      Assert (P.Castle (White, King_Side) and P.Castle (White, Queen_Side)
+              and P.Castle (Black, King_Side) and P.Castle (Black, Queen_Side),
+              "KQkq still sets all four rights");
+      Load (P, "4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1");
+      Assert (P.En_Passant = 43, "a valid ep target still loads");
+      Load (P,
+            "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
+            & " w KQkq - 999999999 2147483647");
+      Assert (P.Halfmove = 999_999_999 and then P.Fullmove = 2_147_483_647,
+              "large counters still load");
+
+      --  Round trips: Load (To_String (P)) reproduces the position and the
+      --  string for promotion and large-counter positions.
+      declare
+         F : constant String :=
+           "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8";
+      begin
+         Load (P, F);
+         Assert (To_String (P) = F, "a promotion FEN round-trips");
+      end;
+      declare
+         F : constant String :=
+           "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
+           & " w KQkq - 999999999 2147483647";
+         Q : Position_Type;
+      begin
+         Load (P, F);
+         Load (Q, To_String (P));
+         Assert (To_String (P) = F and then Q.Key = P.Key
+                 and then Q.Halfmove = P.Halfmove
+                 and then Q.Fullmove = P.Fullmove,
+                 "large counters round-trip");
+      end;
+
+      Ada.Text_IO.Put_Line ("strict FEN OK");
+   end Test_Fen_Strict;
+
    ------------------------------
    --  En-passant FEN field    --
    ------------------------------
 
    procedure Test_Ep_Fen is
    begin
-      -- En-passant FEN field validation: a real target is only accepted when
-      -- it matches the side to move and an enemy pawn actually sits behind it;
-      -- every other (malformed) field must be normalised to "no en-passant"
-      -- instead of yielding an inconsistent position.
+      -- En-passant FEN field validation: a syntactically malformed field is
+      -- rejected like any other (the strict parser names field 4); a
+      -- syntactically valid target is only kept when it matches the side to
+      -- move and an enemy pawn actually sits behind it, and every merely
+      -- unusable target is normalised to "no en-passant" instead of yielding
+      -- an inconsistent position.
       declare
          P : Position_Type;
       begin
@@ -562,9 +669,17 @@ package body BBChess.Self_Tests is
          Load (P, "4k3/8/8/3pP3/8/8/8/4K3 w - d3 0 1");
          Assert (P.En_Passant = -1, "ep on the wrong rank must be rejected");
 
-         -- Junk file: must not raise, must yield no ep target.
-         Load (P, "4k3/8/8/3pP3/8/8/8/4K3 w - x6 0 1");
-         Assert (P.En_Passant = -1, "ep with a junk file must be rejected");
+         -- Junk file: rejected at load time, like any other malformed field.
+         declare
+            Rejected : Boolean := False;
+         begin
+            begin
+               Load (P, "4k3/8/8/3pP3/8/8/8/4K3 w - x6 0 1");
+            exception
+               when Constraint_Error => Rejected := True;
+            end;
+            Assert (Rejected, "ep with a junk file must be rejected");
+         end;
 
          -- No enemy pawn behind the target (only a White pawn on e5).
          Load (P, "4k3/8/8/4P3/8/8/8/4K3 w - d6 0 1");
@@ -1825,6 +1940,7 @@ package body BBChess.Self_Tests is
       Test_Zobrist;
       Test_Packed_Moves;
       Test_Fen_Validation;
+      Test_Fen_Strict;
       Test_Ep_Fen;
       Test_Ep_Arithmetic;
       Test_Eval;

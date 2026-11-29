@@ -240,11 +240,20 @@ package body BBChess.Protocol.Self_Tests is
          Assert (P.Side = Black, "position: e2e4 applied, e7e9 not");
       end;
 
-      -- A bad FEN is rejected, the position is left untouched.
+      --  A bad FEN is rejected with the parser's reason (the strict parser
+      --  names the field and the rejected value); the position is left
+      --  untouched.
       Reset_Capture;
       BBChess.Protocol.Process ("position fen not-a-fen");
-      Assert (N_Lines = 1 and then Captured (1) = "info string bad FEN",
-              "position: bad FEN reported");
+      declare
+         Line : constant String := Captured (1);
+      begin
+         Assert (N_Lines = 1
+                 and then Line'Length >= 30
+                 and then Line (Line'First .. Line'First + 29)
+                   = "info string bad FEN: FEN field",
+                 "position: bad FEN reported with its reason");
+      end;
 
       -- setoption Threads is accepted without output.
       Reset_Capture;

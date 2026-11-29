@@ -198,7 +198,13 @@ begin
          Pos   : Position_Type;
          Depth : Natural := 0;
       begin
-         Load (Pos, Ada.Command_Line.Argument (2));
+         begin
+            Load (Pos, Ada.Command_Line.Argument (2));
+         exception
+            when Constraint_Error =>
+               Ada.Text_IO.Put_Line ("perft: bad FEN");
+               return;
+         end;
          begin
             Depth := Natural'Value (Ada.Command_Line.Argument (3));
          exception
