@@ -1384,6 +1384,79 @@ package body BBChess.Self_Tests is
       Ada.Text_IO.Put_Line ("root draw OK");
    end Test_Root_Draw;
 
+   ----------------------------
+   --  Fifty-move threshold  --
+   ----------------------------
+
+   --  The halfmove clock through play: a quiet move from 99 reaches the
+   --  claimable 100, a pawn move resets it, and checkmate outranks the
+   --  claim -- a root mated at exactly 100 halfmoves is a mate, not a draw
+   --  (the interior nodes already rule this way; the root must match).
+   procedure Test_Fifty_Move_Threshold is
+   begin
+      --  Clock arithmetic through make/unmake.
+      declare
+         P : Position_Type;
+         U : Undo_Info;
+      begin
+         Load (P, "4k3/8/8/8/8/8/8/R3K3 w - - 99 60");
+         Assert (Halfmove (P) = 99, "fifty-move: the clock loads as 99");
+         declare
+            Rook_Quiet : constant Move_Type :=
+              (From => 0, To => 1, Piece => White_Rook,
+               Promotion => White_Pawn, Flag => Quiet);
+         begin
+            Assert (BBChess.Movegen.Is_Legal (P, Rook_Quiet),
+                    "fifty-move: the rook move is legal");
+            Make_Move (P, Rook_Quiet, U);
+            Assert (Halfmove (P) = 100,
+                    "a quiet move from 99 reaches 100 halfmoves");
+            Unmake_Move (P, Rook_Quiet, U);
+            Assert (Halfmove (P) = 99, "unmake restores the 99 clock");
+         end;
+      end;
+
+      --  A pawn move resets the clock.
+      declare
+         P : Position_Type;
+         U : Undo_Info;
+      begin
+         Load (P, "4k3/8/8/8/8/8/4P3/R3K3 w - - 99 60");
+         declare
+            Pawn_Push : constant Move_Type :=
+              (From => 12, To => 20, Piece => White_Pawn,
+               Promotion => White_Pawn, Flag => Quiet);
+         begin
+            Make_Move (P, Pawn_Push, U);
+            Assert (Halfmove (P) = 0,
+                    "a pawn move resets the halfmove clock");
+         end;
+      end;
+
+      --  Checkmate outranks the claim: a mated root at 100 halfmoves is a
+      --  mate, so no draw line may be published for it.
+      declare
+         P : Position_Type := Start_Position;
+      begin
+         Load (P,
+               "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR"
+               & " w KQkq - 100 3");
+         Reset_Search;
+         Set_MultiPV (2);
+         declare
+            Ignored : constant Move_Type := Best_Move (P, 4);
+         begin
+            Assert (MultiPV_Line_Count = 0,
+                    "a mated root at 100 halfmoves is not a draw");
+            pragma Unreferenced (Ignored);
+         end;
+         Set_MultiPV (1);
+      end;
+
+      Reset_Search;
+      Ada.Text_IO.Put_Line ("fifty-move threshold OK");
+   end Test_Fifty_Move_Threshold;
+
    -------------------------
    --  Time management    --
    -------------------------
@@ -2084,6 +2157,7 @@ package body BBChess.Self_Tests is
       Test_Search;
       Test_MultiPV;
       Test_Root_Draw;
+      Test_Fifty_Move_Threshold;
       Test_Time_Management;
       Test_Soft_Hard_Search;
       Test_Repetition;

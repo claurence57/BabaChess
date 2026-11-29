@@ -35,11 +35,22 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def read_fens(path: Path) -> list[str]:
+    """Canonicalise each line to a strict six-field FEN.
+
+    The opening file is an EPD list (board / side / castling / ep only),
+    which the engine's strict FEN parser rightly rejects; python-chess
+    fills the missing halfmove/fullmove counters, and unparseable lines
+    are dropped instead of feeding the engine garbage.
+    """
     out = []
     for line in path.read_text(errors="replace").splitlines():
         line = line.split(";")[0].strip()
-        if line:
-            out.append(line)
+        if not line:
+            continue
+        try:
+            out.append(chess.Board(line).fen())
+        except ValueError:
+            continue
     return out
 
 

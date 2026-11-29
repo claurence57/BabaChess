@@ -71,7 +71,14 @@ separate (BBChess.Search)
       end if;
 
       if Count = 0 then
-         Best_Score := 0;
+         --  Checkmate outranks everything, the fifty-move claim included:
+         --  a root in check with no legal move is mate (scored from ply 0
+         --  like an interior node), while stalemate stays the draw it is.
+         if King_In_Check (Position, Position.Side) then
+            Best_Score := -(Mate_Score);
+         else
+            Best_Score := 0;
+         end if;
          if Collect then
             Root_Line_N := 0;
          end if;

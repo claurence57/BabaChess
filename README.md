@@ -37,7 +37,7 @@ representation. It builds with `gprbuild` and speaks **UCI**.
 - **Polyglot** opening book and **Syzygy** endgame tablebases (via a vendored
   Fathom probe).
 - Soft/hard time management with `movestogo` support.
-- Integral self-test suite (289 checks, 299 in assertion builds), with a non-zero
+- Integral self-test suite (322 checks, 335 in assertion builds), with a non-zero
   exit status on failure: perft 1-5, Zobrist, packed moves, FEN validation, search,
   repetition, SEE, Polyglot keys, book-file hardening and protocol parsing.
 
@@ -71,7 +71,7 @@ optimization history.
 ## Testing
 
 ```bash
-./bin/babachess --selftest    # 289 checks (299 with assertions): perft, Zobrist,
+./bin/babachess --selftest    # 322 checks (335 with assertions): perft, Zobrist,
                               # SEE, Polyglot (+ book hardening, protocol)
 ./bin/babachess --bench 9     # 8 fixed positions at depth 9 -> nodes/time/knps
 ```
@@ -124,7 +124,7 @@ Sanity check:
 ```bash
 printf 'uci\nquit\n' | ./babachess    # -> id name BabaChess <version> ... uciok
 ./bin/babachess --version             # -> BabaChess <version>
-./bin/babachess --selftest            # -> 289 checks passed (299 in debug/checked)
+./bin/babachess --selftest            # -> 322 checks passed (335 in debug/checked)
 ```
 
 ## Using the engine

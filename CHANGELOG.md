@@ -6,6 +6,61 @@
 > `bin_bb/adachess_bb`). In BabaChess the sources now live in `src/` and the
 > engine builds as `babachess.gpr` → `bin/babachess`; see `NOTICE.md`.
 
+## Unreleased — durcissement : horloge, FEN strict, ressources et contrats
+
+- **Horloge épuisée = réponse immédiate.** Un `go` avec `wtime`/`btime` nuls ou
+  un overhead supérieur au reliquat ne lance plus une recherche d'une seconde :
+  `Clocks.Immediate` (zéros construits directement, jamais via `Exact` dont le
+  plancher à 1 ms transformerait l'épuisement en budget) est interprété par
+  `handle_uci_go`, qui répond aussitôt par un coup légal (`bestmove 0000`
+  sinon). `Clock_Based` porte `Pre`/`Post` et les horloges négatives sont
+  coupées à l'entrée du parseur.
+- **FEN strict à six champs.** Chaque champ malformé est rejeté avec son numéro
+  et sa valeur : trait exactement `w`/`b`, roque `-` ou sous-ensemble de `KQkq`
+  sans doublon, compteurs décimaux avec contrôle de débordement, septième champ
+  rejeté. Deux normalisations documentées subsistent (droit de roque sans
+  pièce en place retiré, cible en passant inutilisable mise à néant). La raison
+  remonte jusqu'à UCI et au mode `--perft`.
+- **Perft 64 bits.** Le mode `--perft` rapportait un compte emballé au-delà de
+  2³¹ feuilles (kiwipete profondeur 6 affichait `-558286907`) ;
+  `Perft.Count_Type` compte sur 64 bits, et la suite `--deep` (profondeur 6)
+  passe de faussée à 32/32.
+- **Mat au seuil des 50 coups.** La racine applique désormais la règle des
+  nœuds internes : le mat prime sur la revendication, une racine matee à 100
+  demi-coups rapporte `score mate` (et non une nulle), le pat reste nul.
+- **Livres Polyglot sans fuite.** Toute sortie anormale d'`Open_Book` ferme le
+  descripteur et libère le livre partiel : E/S → `Read_Error`, allocation ou
+  livre trop grand → nouveau statut `Too_Large`, le reste est re-propagé après
+  nettoyage. Vérifié par surveillance de descripteurs : aucun ne fuit.
+- **Contrats de Make/Unmake et API validée.** Préconditions de domaine sur le
+  drapeau (promotion, en passant, double poussée, roque) et postconditions O(1)
+  de cohérence. `Movegen.Is_Legal` est le point d'entrée validé pour les
+  entrées non fiables ; le chemin interne de la recherche reste rapide, sans
+  génération ajoutée.
+- **État dérivé encapsulé.** Clé Zobrist, matériel et horloges vivent dans un
+  `Derived_State` privé lu par accesseurs inlinés et écrit par le mutateur
+  unique `Set_Derived_State`. `Load` garantit en postcondition l'accord
+  clé/matériel avec le plateau, et `Position_Coherent` énonce l'invariant
+  structurel (un roi par couleur, droits de roque cohérents).
+- **Bornes nommées et diagnostics explicites.** `Max_Uci_Line` (8192) et
+  `Max_Fen_Length` (256) sont les constantes des invariants de ligne ; une
+  ligne trop longue est diagnostiquée et ignorée au lieu d'être relue en
+  commande parasite, un FEN trop long rapporte sa longueur. Les lecteurs de
+  paramètres et d'évaluations ne tronquent plus silencieusement ; un jeu de
+  données absent est une erreur explicite. Les plages d'options UCI annoncées
+  sont des constantes partagées avec les clamps.
+- **Requêtes d'attaque mutualisées.** `Is_Attacked` et `Attackers_To` partagent
+  un cœur unique ; fusion validée par A/B entrelacé (kiwipete d5 :
+  3826→3500 ms au médian, bench 12 : 3047→2992 ms), sans régression mesurée.
+- **`sym_check.py` canonicalise son corpus.** Les EPD à quatre champs de
+  `openings.epd` étaient rejetés par le parseur strict tandis que leurs
+  miroirs à six champs s'évaluaient : 63 faux écarts. Le script normalise via
+  python-chess ; l'évaluation n'était pas en cause.
+- **Non-régression.** `--selftest` : **322** en release/portable, **335** en
+  debug/checked ; perft CPW **32/32** jusqu'à profondeur 6 ; symétrie
+  **0/1000** ; benches inchangés à **467 051 / 1 809 934 / 4 767 382** nœuds
+  à chaque étape.
+
 ## Unreleased — plateau et évaluation statique
 
 - **Quatre vues cohérentes encapsulées.** `Pieces`, `All_Occ`, `Color_Occ` et

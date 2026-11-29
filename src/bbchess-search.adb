@@ -1062,6 +1062,22 @@ package body BBChess.Search is
       if Halfmove (Position) >= 100
         or else Insufficient_Material (Position)
       then
+         --  Checkmate outranks the fifty-move claim, exactly as the
+         --  interior nodes rule: a mated root is a mate, not a draw, so the
+         --  root must fall through to the normal search and report the
+         --  mate. The extra generation only runs on claimable roots; the
+         --  normal search path is untouched.
+         if King_In_Check (Position, Position.Side) then
+            declare
+               Moves : Move_List;
+               Count : Natural;
+            begin
+               Generate_Legal_Moves (Position, Moves, Count);
+               if Count = 0 then
+                  return False;
+               end if;
+            end;
+         end if;
          return True;
       end if;
       --  A repetition needs a non-zero halfmove clock: with a fresh clock

@@ -3756,3 +3756,127 @@ Un run final direct après un autre mode a provisoirement échoué sur les contr
 Board à cause d'objets inchangés dans `obj/`. Les quatre builds ont été relancés
 avec `obj/` nettoyé à chaque mode, comme le fait le Makefile : tous sont verts.
 Aucun commit ni gain Elo n'est associé à ce chantier.
+
+## 111. Durcissement : horloge, FEN, ressources, contrats et perft 64 bits
+
+Chantier mené tâche par tâche, chaque étape validée par la checklist complète
+(debug `-gnatwe`, checked, portable, release, `--selftest`, perft position
+initiale et positions spéciales, benches 9/12/14) et committée séparatement
+(`d3f1db6`, `8e8c263`, `7f16e77`, `3ff2ce8`, `7239dd7`, `94c25bf`, `ba123eb`).
+
+### 111.1 Protocole
+
+`go` avec une horloge épuisée (`wtime`/`btime` nuls, ou un overhead supérieur
+au reliquat) rendait un budget d'une seconde via `Exact (1.0)` : le moteur
+cherchait alors que le drapeau était déjà tombé. `Clocks.Immediate` (zéros
+construits directement, jamais via `Exact` dont le plancher à 1 ms
+retransformerait l'épuisement en recherche) est la valeur retournée par
+`Time_For_Next_Move`, et `Handle_UCI_Go` répond aussitôt par un coup légal —
+`bestmove 0000` en l'absence de coup. Le ponder garde la recherche ouverte
+retenue ; un `go` filtré ou déjà occupé conserve un budget borné à 1 ms.
+`Clock_Based` porte désormais `Pre` (horloge strictement positive, incrément
+positif — les horloges négatives sont coupées à l'entrée du parseur) et
+`Post` (soft ≤ hard). Le compteur `Immediate` est documenté comme distinct de
+la convention « zéro = sans deadline » de `Search_Request`.
+
+### 111.2 FEN strict
+
+Champ par champ, l'analyseur lève avec le numéro de champ et la valeur
+rejetée : le trait est exactement `w`/`b`, le roque `-` ou un sous-ensemble
+de `KQkq` sans doublon, les compteurs sont décimaux avec contrôle de
+débordement, et le septième champ est rejeté. Deux normalisations documentées
+subsistent : un droit de roque sans roi/tour en place est retiré, une cible
+en passant syntaxiquement valide mais inutilizable est mise à néant. La
+raison remonte jusqu'à UCI (`info string bad FEN: FEN field N (...)`) et au
+mode `--perft`. Un test de troncature explicite remplace la ligne
+`info string bad FEN` muette du débordement de 256 caractères.
+
+### 111.3 Ressources
+
+`Open_Book` ferme le descripteur et libère tout livre partiel sur toute sortie
+anormale : les erreurs d'E/S deviennent `Read_Error`, l'allocation échouée ou
+un livre dépassant la table adressable le nouveau statut `Too_Large`, et tout
+le reste est re-propagé après le nettoyage (une erreur de programmation n'est
+jamais masquée, mais ne fuit jamais non plus). Le fichier creux de 32 Gio qui
+tuait le moteur (`STORAGE_ERROR` brut) répond maintenant `Too_Large` et le
+moteur survit ; la surveillance de `/proc/<pid>/fd` confirme le retour au
+compte de départ après chaque échec. Les lecteurs de paramètres et
+d'évaluations ne tronquent plus silencieusement une ligne trop longue : le
+reste est consommé avec un avertissement (loader) ou une sortie `0` alignée
+(tuner), et un jeu de données absent devient une erreur explicite à sortie non
+nulle.
+
+### 111.4 Contrats et frontière interne rapide / validée
+
+`Make_Move` complète sa précondition structurelle par la cohérence du
+drapeau (promotion portée par un pion vers une pièce réelle de son camp,
+en passant apparié à la cible de la position, double poussée par un pion,
+roque par un roi) et les deux primitives gagnent des postconditions O(1)
+(camp retourné, pièce posée, origine libérée, capture restaurée). Le chemin
+interne reste rapide : la recherche joue les coups du générateur, aucune
+génération n'a été ajoutée au chemin chaud. `Movegen.Is_Legal` est l'API
+validée pour les entrées non fiables (`From_String` en est l'équivalent
+textuel déjà utilisé par UCI). Les générateurs portent une postcondition
+quantifiée bornée (`Count ≤ Moves'Length`, cases dans `Square_Type`),
+éliminée par le front-end : le bench checked est inchangé.
+
+### 111.5 État dérivé et invariants de chargement
+
+Clé Zobrist, matériel incrémental et horloges migrent dans un
+`Derived_State` privé lu par accesseurs inlinés et écrit uniquement par
+`Set_Derived_State` (make, unmake, null-move, `Load`, `Start_Position`).
+`Position_Coherent` énonce l'invariant structurel bon marché (un roi par
+couleur, plateau cohérent, droits de roque avec leurs pièces en place), et
+`Load` garantit en postcondition que clé et matériel stockés égalent le
+re-calcul complet — ancrage en charge de l'invariant que les tests vérifient
+coup par coup. Un `Type_Invariant` par coup a été écarté : recalculer
+clé/matériel à chaque `Make_Move` ferait marcher le plateau sur le chemin
+chaud, et le mode checked doit rester assez rapide pour les SPRT.
+
+### 111.6 Perft 64 bits et mutualisation des attaques
+
+Le mode `--perft` rapportait un compte emballé (kiwipete profondeur 6 :
+`-558286907` = 8 031 647 685 modulo 2³²) car `Perft.Nodes` comptait en
+`Natural`. `Perft.Count_Type` (64 bits) corrige le CLI, `go perft` et les
+tests ; la suite `--deep` (profondeur 6) passe de faussée à **32/32**.
+`Is_Attacked` et `Attackers_To` partagent un cœur `Attackers` unique (jeu
+des attaquants sous occupation donnée) ; la fusion a été décidée par A/B
+entrelacé contre le binaire précédent — kiwipete profondeur 5 :
+3826/3619/3826 ms contre 3776/3462/3500 ms, bench 12 : 3047 contre 2992 ms —
+sans régression mesurée, le cœur sans branche est même légèrement plus rapide
+au médian sur le micro-benchmark. Les deux tables de valeurs de pièces
+(ordonnancement contre SEE) restent distinctes, comme demandé.
+
+### 111.7 Mat au seuil des 50 coups
+
+Les nœuds internes appliquaient « le mat prime sur la revendication des 50
+coups », pas la racine : une racine matee à 100 demi-coups était publiée
+nulle. `Root_Is_Draw` vérifie désormais l'absence de coup légal en échec, et
+la branche racine sans coup distingue mat (score `-Mate_Score` depuis le pli
+0, `score mate 0` au GUI) du pat (nulle, inchangé). Test du seuil : 99 → 100
+par coup calme, remise à zéro par coup de pion, et racine matee à 100 non
+publiée nulle. Les nœuds de bench sont identiques : le chemin normal n'est
+pas touché.
+
+### 111.8 Vérification
+
+- debug et checked : **335/335** ; release et portable : **322/322** ;
+- perft : position initiale 20/400/8902/197281/4865609, spéciales
+  roque 48/2039/97862, en passant 14/191/2812, promotions 44/1486, suite
+  CPW **32/32** jusqu'à profondeur 6 (compteur 64 bits) ;
+- benches : **467 051 / 1 809 934 / 4 767 382** nœuds, inchangés à chaque
+  étape ; release sans effet mesuré ;
+- UCI : `wtime 0`, overhead > reliquat, `movetime 0/1`, `nodes 1`, `stop`,
+  `ponderhit`, `isready` concurrent, ligne > 8192 diagnostiquée, threads
+  1/2/4/8/16 avec arrêt puis recherche neuve — tous verts ;
+- symétrie : **0/1000**. Le premier run a montré 63 écarts, tous artefacts
+  du corpus : `openings.epd` est un EPD à quatre champs que le parseur
+  strict rejette tandis que les miroirs `mirror().fen()` en ont six.
+  `sym_check.py` canonicalise désormais les entrées via python-chess ;
+  l'évaluation n'était pas en cause (0 écart sur les 937 positions jouées).
+- Syzygy : aucune table réelle n'est disponible sur la machine ; l'interface
+  reste couverte par le selftest (chemin de repli sans tables). Ce point de
+  la checklist ne peut être exécuté qu'avec des `.rtbw`/`.rtbz` réels.
+
+Aucune suppression d'interface n'a eu lieu : `Position_Of`, `Is_UCI` et
+l'interface Syzygy ont été vérifiés référencés avant tout nettoyage.

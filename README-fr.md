@@ -39,7 +39,7 @@ parle **UCI**.
 - Livre d'ouvertures **Polyglot** et tables de finales **Syzygy** (via une sonde
   Fathom intégrée).
 - Gestion du temps souple/stricte avec prise en charge de `movestogo`.
-- Suite d'autotests intégrale (289 vérifications, 299 avec assertions) ; le
+- Suite d'autotests intégrale (322 vérifications, 335 avec assertions) ; le
   compteur réussite/échec produit un code de sortie non nul en cas d'échec :
   perft 1-5, Zobrist, coups empaquetés,
   validation FEN, recherche, répétition, SEE, clés Polyglot, durcissement du
@@ -78,7 +78,7 @@ l'historique d'optimisation CPU.
 ## Tests
 
 ```bash
-./bin/babachess --selftest    # 289 checks (299 with assertions): perft, Zobrist,
+./bin/babachess --selftest    # 322 checks (335 with assertions): perft, Zobrist,
                               # SEE, Polyglot (+ book hardening, protocol)
 ./bin/babachess --bench 9     # 8 fixed positions at depth 9 -> nodes/time/knps
 ```
@@ -132,7 +132,7 @@ Vérification de bon fonctionnement :
 ```bash
 printf 'uci\nquit\n' | ./babachess    # -> id name BabaChess <version> ... uciok
 ./bin/babachess --version             # -> BabaChess <version>
-./bin/babachess --selftest            # -> 289 checks passed (299 in debug/checked)
+./bin/babachess --selftest            # -> 322 checks passed (335 in debug/checked)
 ```
 
 ## Utilisation du moteur

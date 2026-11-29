@@ -19,7 +19,7 @@ une amélioration de force.
 Autour du perft se trouve une batterie interne : primitives bitboard, hachage
 Zobrist, allers-retours de coups empaquetés, validation FEN, cohérence de la
 recherche, répétition et SEE. Un seul échec doit tout arrêter. BabaChess la lance
-avec `./bin/babachess --selftest` (289 vérifications en release/portable, 299
+avec `./bin/babachess --selftest` (322 vérifications en release/portable, 335
 avec assertions, code de sortie non nul en cas d'échec), pilotée par
 `BBChess.Self_Tests` (`src/bbchess-self_tests.adb`) et
 comptée par `BBChess.Test_Harness` ; `scripts/perft_suite.sh` compare le perft, et
