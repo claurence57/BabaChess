@@ -164,7 +164,10 @@ package body BBChess.Protocol is
          return Exact (Go.Movetime);
       end if;
       if Clock_Left <= 0.0 or else Usable <= 0.0 then
-         return Exact (1.0);
+         --  Clock exhausted: answer at once (see Clocks.Immediate). The old
+         --  behaviour returned Exact (1.0), handing a one-second budget to a
+         --  player who had already flagged.
+         return Immediate;
       end if;
       return Clock_Based
         (Usable, Increment, Go.Movestogo,

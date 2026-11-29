@@ -21,6 +21,21 @@ package BBChess.Clocks is
       Hard : Duration := 0.0;
    end record;
 
+   --  The allocation returned when the remaining clock is exhausted (no time
+   --  left, or the move overhead already covers all of it). It is NOT a
+   --  budget: the caller must answer at once instead of searching -- a
+   --  bounded search must never run on a dead clock. The zeros are therefore
+   --  built directly here and never through Exact, whose contract floors any
+   --  budget below 1 ms up to 1 ms (so that "go movetime 0" still
+   --  interrupts): passing Exact (0.0) would turn the exhaustion back into a
+   --  1 ms search.
+   --
+   --  Do not confuse these zeros with Search_Request's Soft/Hard = 0.0, the
+   --  "no deadline" convention of open-ended searches ("go infinite", an
+   --  explicit depth): Clocks.Immediate is read by the UCI handler, which
+   --  answers immediately instead of launching a search.
+   Immediate : constant Allocation := (Soft => 0.0, Hard => 0.0);
+
    --  Fraction of the remaining clock reserved at all times, so the engine
    --  never plays a move with an empty clock (GUI latency, final I/O).
    Safety_Margin : constant Duration := 0.1;

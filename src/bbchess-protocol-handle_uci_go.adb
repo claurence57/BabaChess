@@ -103,6 +103,35 @@ begin
       begin
          Request.Soft_Alloc := Alloc.Soft;
          Request.Hard_Alloc := Alloc.Hard;
+
+         if Alloc.Soft <= 0.0 and then Alloc.Hard <= 0.0 then
+            --  Clocks.Immediate: the clock is exhausted. Pondering keeps the
+            --  open-ended request (the task holds the move until
+            --  "ponderhit"/"stop"); a search restricted by searchmoves, or a
+            --  second "go" while one is running, keeps a bounded 1 ms budget
+            --  (Exact's floor) so that search still interrupts at once. Every
+            --  other case answers immediately instead of ever searching on a
+            --  dead clock.
+            if Go.Ponder or else Filter_N > 0 or else UCI_Busy.Busy then
+               if not Go.Ponder then
+                  Request.Soft_Alloc := 0.001;
+                  Request.Hard_Alloc := 0.001;
+               end if;
+            else
+               declare
+                  Legal : Move_List;
+                  N     : Natural;
+               begin
+                  Generate_Legal_Moves (Pos, Legal, N);
+                  if N > 0 then
+                     Emit ("bestmove " & To_String (Legal (1)));
+                  else
+                     Emit ("bestmove 0000");
+                  end if;
+               end;
+               return;
+            end if;
+         end if;
       end;
    end if;
 

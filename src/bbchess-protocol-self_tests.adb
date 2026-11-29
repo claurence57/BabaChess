@@ -5,6 +5,7 @@
 with Ada.Text_IO;
 with Ada.Strings.Unbounded;
 use Ada.Strings.Unbounded;
+with Ada.Calendar;
 
 with Interfaces;
 
@@ -23,6 +24,9 @@ use BBChess.Pieces;
 
 with BBChess.Board;
 use BBChess.Board;
+
+with BBChess.Moves;
+with BBChess.Notation;
 
 package body BBChess.Protocol.Self_Tests is
 
@@ -346,6 +350,82 @@ package body BBChess.Protocol.Self_Tests is
       BBChess.Protocol.Initialize (null);
    end Test_Dispatch;
 
+   ------------------------------------------
+   --  Exhausted clock: "go" answers now  --
+   ------------------------------------------
+
+   --  A "go" whose clock is exhausted (zero time left, or a move overhead
+   --  already larger than what remains) must never launch a bounded search:
+   --  the historical behaviour handed a one-second budget to a player who
+   --  had already flagged. The handler answers immediately with a legal
+   --  move -- "bestmove 0000" when none exists.
+   procedure Test_Go_Exhausted_Clock is
+      use Ada.Calendar;
+      use type BBChess.Moves.Move_Type;
+      T0 : Time;
+
+      function Bestmove_Token (Line : in String) return String is
+        (Line (Line'First + 9 .. Line'Last));
+   begin
+      BBChess.Protocol.Initialize (Capture'Access);
+      BBChess.Protocol.Process ("uci");
+
+      --  "go wtime 0 btime 0": one immediate, legal answer; no search.
+      BBChess.Protocol.Process ("position startpos");
+      Reset_Capture;
+      T0 := Clock;
+      BBChess.Protocol.Process ("go wtime 0 btime 0");
+      declare
+         Elapsed : constant Duration := Clock - T0;
+         Line    : constant String := Captured (1);
+      begin
+         Assert (N_Lines = 1,
+                 "exhausted clock: exactly one line, no search");
+         Assert (Line'Length > 9
+                 and then Line (Line'First .. Line'First + 8) = "bestmove ",
+                 "exhausted clock: a bestmove line");
+         Assert (Line /= "bestmove 0000",
+                 "exhausted clock: a move exists, so not 0000");
+         Assert (BBChess.Notation.From_String
+                   (BBChess.Protocol.Position_Of, Bestmove_Token (Line))
+                 /= BBChess.Moves.Empty_Move,
+                 "exhausted clock: the answered move is legal");
+         Assert (Elapsed < 0.5,
+                 "exhausted clock: the answer is immediate (< 0.5 s)");
+      end;
+
+      --  Overhead larger than the whole remaining clock: same behaviour.
+      Reset_Capture;
+      BBChess.Protocol.Process ("setoption name Move Overhead value 5000");
+      BBChess.Protocol.Process ("position startpos");
+      BBChess.Protocol.Process ("go wtime 1000 btime 1000");
+      declare
+         Line : constant String := Captured (1);
+      begin
+         Assert (N_Lines = 1
+                 and then Line'Length > 9
+                 and then Line (Line'First .. Line'First + 8) = "bestmove "
+                 and then Line /= "bestmove 0000",
+                 "overhead above the clock: immediate bestmove");
+      end;
+
+      --  Checkmated side to move: no legal move, "bestmove 0000".
+      Reset_Capture;
+      BBChess.Protocol.Process
+        ("position fen rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR"
+         & " w KQkq - 1 3");
+      BBChess.Protocol.Process ("go wtime 0 btime 0");
+      Assert (N_Lines = 1
+              and then Captured (1) = "bestmove 0000",
+              "exhausted clock on a mate: bestmove 0000");
+
+      --  Restore the session the way Test_Dispatch leaves it.
+      BBChess.Protocol.Process ("setoption name Move Overhead value 10");
+      Reset_Capture;
+      BBChess.Protocol.Reset;
+      BBChess.Protocol.Initialize (null);
+   end Test_Go_Exhausted_Clock;
+
    ---------
    -- Run --
    ---------
@@ -355,6 +435,7 @@ package body BBChess.Protocol.Self_Tests is
       Test_Parse_Go;
       Test_Parse_Setoption;
       Test_Dispatch;
+      Test_Go_Exhausted_Clock;
       Ada.Text_IO.Put_Line ("protocol tests OK");
    end Run;
 
