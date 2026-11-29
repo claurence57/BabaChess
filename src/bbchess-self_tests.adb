@@ -332,6 +332,110 @@ package body BBChess.Self_Tests is
       Ada.Text_IO.Put_Line ("make/unmake OK");
    end Test_Make_Unmake;
 
+   --------------------------------
+   --  Move contracts (fast path) --
+   --------------------------------
+
+   --  Make_Move is the fast internal primitive of the search: it carries
+   --  structural contracts, not a legality check. In an assertion build a
+   --  domain-inconsistent move must trip the precondition; under -gnatp such
+   --  a call would be undefined execution, not a release-mode test, so the
+   --  deliberate violations are compiled only when assertions are on.
+   procedure Test_Moves_Contracts is
+   begin
+      --  The validated external API: a generated move is accepted, a
+      --  structurally plausible but geometrically illegal one is rejected.
+      declare
+         P : Position_Type;
+      begin
+         Load (P, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+         declare
+            Knight_Jump : constant Move_Type :=
+              (From => 1, To => 16, Piece => White_Knight,
+               Promotion => White_Pawn, Flag => Quiet);   --  b1-a3
+            King_Teleport : constant Move_Type :=
+              (From => 4, To => 20, Piece => White_King,
+               Promotion => White_Pawn, Flag => Quiet);   --  e1-e3
+         begin
+            Assert (BBChess.Movegen.Is_Legal (P, Knight_Jump),
+                    "Is_Legal accepts a generated move");
+            Assert (not BBChess.Movegen.Is_Legal (P, King_Teleport),
+                    "Is_Legal rejects a geometrically illegal move");
+         end;
+      end;
+
+#if ASSERTS then
+      declare
+         P : Position_Type;
+         U : Undo_Info;
+      begin
+         --  Promotion flag with a pawn-kind promotion: structurally
+         --  plausible (a white pawn stands on e2, e4 is empty) but
+         --  domain-invalid.
+         Load (P, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+         declare
+            Bad    : constant Move_Type :=
+              (From => 12, To => 28, Piece => White_Pawn,
+               Promotion => White_Pawn, Flag => Promotion);
+            Raised : Boolean := False;
+         begin
+            begin
+               Make_Move (P, Bad, U);
+            exception
+               when others => Raised := True;
+            end;
+            Assert (Raised,
+                    "a promotion to a pawn kind must fail the Pre");
+         end;
+      end;
+
+      declare
+         P : Position_Type;
+         U : Undo_Info;
+      begin
+         --  En-passant flag while the position has no en-passant target.
+         Load (P, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+         declare
+            Bad    : constant Move_Type :=
+              (From => 12, To => 28, Piece => White_Pawn,
+               Promotion => White_Pawn, Flag => En_Passant);
+            Raised : Boolean := False;
+         begin
+            begin
+               Make_Move (P, Bad, U);
+            exception
+               when others => Raised := True;
+            end;
+            Assert (Raised,
+                    "an ep move without an ep target must fail the Pre");
+         end;
+      end;
+
+      declare
+         P : Position_Type;
+         U : Undo_Info;
+      begin
+         --  A castle flag carried by a non-king move.
+         Load (P, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+         declare
+            Bad    : constant Move_Type :=
+              (From => 12, To => 28, Piece => White_Pawn,
+               Promotion => White_Pawn, Flag => King_Side_Castle);
+            Raised : Boolean := False;
+         begin
+            begin
+               Make_Move (P, Bad, U);
+            exception
+               when others => Raised := True;
+            end;
+            Assert (Raised,
+                    "a castle flag on a non-king move must fail the Pre");
+         end;
+      end;
+#end if;
+      Ada.Text_IO.Put_Line ("moves contracts OK");
+   end Test_Moves_Contracts;
+
    -------------
    --  Perft  --
    -------------
@@ -1960,6 +2064,7 @@ package body BBChess.Self_Tests is
 
       Test_Board_Primitives;
       Test_Make_Unmake;
+      Test_Moves_Contracts;
       Test_Perft;
       Test_Zobrist;
       Test_Packed_Moves;

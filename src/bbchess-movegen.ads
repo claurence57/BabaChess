@@ -84,6 +84,15 @@ package BBChess.Movegen is
    -- between their own king and an enemy slider of matching direction, so
    -- they cannot legally move off the pin line.
 
+   function Is_Legal (Position : in Position_Type; Move : in Move_Type)
+     return Boolean;
+   --  Validated external API: True exactly when Move belongs to the legal
+   --  move list of Position. This generates the whole list, so it is the
+   --  entry point for untrusted input (a move built by a test, a book entry,
+   --  a GUI), never for the search: the search plays moves straight out of
+   --  the generator, whose output is legal by construction. The text-level
+   --  counterpart is BBChess.Notation.From_String.
+
    --  Hot helpers: inline the wrappers into the move generator and search.
    pragma Inline (King_In_Check);
    pragma Inline (Is_Attacked);

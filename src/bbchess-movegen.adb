@@ -678,4 +678,23 @@ begin
                              Known_Not_In_Check => Not_In_Check);
    end Generate_Legal_Tactical_Moves;
 
+   ---------------
+   --  Is_Legal --
+   ---------------
+
+   function Is_Legal (Position : in Position_Type; Move : in Move_Type)
+     return Boolean
+   is
+      Moves : Move_List;
+      Count : Natural;
+   begin
+      Generate_Legal_Moves (Position, Moves, Count);
+      for I in 1 .. Count loop
+         if Moves (I) = Move then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Is_Legal;
+
 end BBChess.Movegen;
