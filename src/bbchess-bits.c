@@ -9,7 +9,9 @@
  */
 
 #include <stdint.h>
+#if defined(__BMI2__)
 #include <immintrin.h>
+#endif
 
 /* Parallel bit extract, used by the sliding-attack lookup. */
 uint64_t baba_pext (uint64_t x, uint64_t mask) {
