@@ -73,11 +73,28 @@ qemu-aarch64-static -L /usr/aarch64-linux-gnu ./bin/babachess --selftest
 `-XBABA_TARGET=aarch64` est **obligatoire** en croisé : un fichier de
 projet ne peut pas déduire la cible du compilateur, et sans lui gprbuild
 transmettrait `-mbmi2` à un compilateur qui ne le connaît pas.
-`gprconfig` doit avoir détecté le GNAT croisé ; si sa sonde `gnatls`
-échoue sur une chaîne déplacée, `gnatmake` reste une voie de secours
-(`aarch64-linux-gnu-gnatmake babachess.adb -Isrc ... -gnatep=src/prep.data`,
-puis `gnatbind` / `gnatlink --GCC=...`), au prix de la parallélisation de
-gprbuild.
+`gprconfig` doit avoir détecté le GNAT croisé ; il sonde la cible en
+cherchant la ligne `^   /usr/lib/gcc(-cross)/<cible>/<version>/adalib` dans
+`gnatls -v`, ce qu'une chaîne système installée fournit mais pas une chaîne
+simplement extraite dans un répertoire personnel. Dans ce cas, la séquence
+explicite ci-dessous est celle qui a été exercée de bout en bout (mêmes
+options que le mode `release`) :
+
+```bash
+mkdir -p obj-aarch64 bin
+aarch64-linux-gnu-gcc-13 -O3 -Isrc/fathom -c src/fathom/tbprobe.c        -o obj-aarch64/tbprobe.o
+aarch64-linux-gnu-gcc-13 -O3 -Isrc/fathom -c src/fathom/bbchess-tbwrap.c -o obj-aarch64/bbchess-tbwrap.o
+aarch64-linux-gnu-gcc-13 -O3 -c src/bbchess-bits.c                       -o obj-aarch64/bits.o
+aarch64-linux-gnu-gnatmake --GCC=aarch64-linux-gnu-gcc-13 -c babachess.adb -Isrc \
+  -gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep=$PWD/src/prep.data -D obj-aarch64
+aarch64-linux-gnu-gnatbind-13 -Iobj-aarch64 -Isrc obj-aarch64/babachess.ali
+aarch64-linux-gnu-gnatlink-13 --GCC=aarch64-linux-gnu-gcc-13 -o bin/babachess-aarch64 \
+  obj-aarch64/babachess.ali obj-aarch64/tbprobe.o obj-aarch64/bits.o obj-aarch64/bbchess-tbwrap.o
+```
+
+Les objets C sont listés **positionnellement** pour `gnatlink` (`-largs` est
+une option de `gnatmake`, pas de `gnatlink`), et un `--sysroot` doit être
+ajouté si la chaîne croisée déplacée exige d'être pointée vers son sysroot.
 
 ## 10.4 Ce qui a été ajusté pour le port
 
@@ -118,6 +135,11 @@ Les mêmes binaires compilés pour les deux cibles ont été comparés :
 Les temps diffèrent (qemu-user émule l'instruction), les **comptes de nœuds
 et les scores ne doivent pas** : toute divergence serait un bug de
 portabilité, pas une différence acceptable.
+
+Reproductibilité : depuis une simple archive du commit (`git archive HEAD`),
+`make test` passe en x86-64 et la séquence croisée de 10.3 produit un binaire
+ARM64 qui passe 322/322 sous qemu. Aucun fichier non versionné n'est
+nécessaire ; le binaire, lui, n'est volontairement pas versionné.
 
 ## 10.6 Limites connues
 

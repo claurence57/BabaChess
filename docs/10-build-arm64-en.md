@@ -72,11 +72,27 @@ qemu-aarch64-static -L /usr/aarch64-linux-gnu ./bin/babachess --selftest
 `-XBABA_TARGET=aarch64` is **mandatory** when cross-building: a project
 file cannot infer the target from the compiler, and without it gprbuild
 would hand `-mbmi2` to a compiler that does not know it. `gprconfig` must
-have detected the cross GNAT; if its `gnatls` probe fails on a relocated
-toolchain, `gnatmake` remains a fallback
-(`aarch64-linux-gnu-gnatmake babachess.adb -Isrc ... -gnatep=src/prep.data`,
-then `gnatbind` / `gnatlink --GCC=...`), at the cost of gprbuild's
-parallelism.
+have detected the cross GNAT; it probes the target by looking for a line
+`^   /usr/lib/gcc(-cross)/<target>/<version>/adalib` in `gnatls -v`, which a
+system installation provides but a toolchain merely extracted into a home
+directory does not. In that case, the explicit sequence below is the one
+exercised end to end (same options as `release` mode):
+
+```bash
+mkdir -p obj-aarch64 bin
+aarch64-linux-gnu-gcc-13 -O3 -Isrc/fathom -c src/fathom/tbprobe.c        -o obj-aarch64/tbprobe.o
+aarch64-linux-gnu-gcc-13 -O3 -Isrc/fathom -c src/fathom/bbchess-tbwrap.c -o obj-aarch64/bbchess-tbwrap.o
+aarch64-linux-gnu-gcc-13 -O3 -c src/bbchess-bits.c                       -o obj-aarch64/bits.o
+aarch64-linux-gnu-gnatmake --GCC=aarch64-linux-gnu-gcc-13 -c babachess.adb -Isrc \
+  -gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep=$PWD/src/prep.data -D obj-aarch64
+aarch64-linux-gnu-gnatbind-13 -Iobj-aarch64 -Isrc obj-aarch64/babachess.ali
+aarch64-linux-gnu-gnatlink-13 --GCC=aarch64-linux-gnu-gcc-13 -o bin/babachess-aarch64 \
+  obj-aarch64/babachess.ali obj-aarch64/tbprobe.o obj-aarch64/bits.o obj-aarch64/bbchess-tbwrap.o
+```
+
+The C objects are listed **positionally** for `gnatlink` (`-largs` is a
+`gnatmake` switch, not a `gnatlink` one), and a `--sysroot` must be added
+when a relocated cross toolchain has to be pointed at its sysroot.
 
 ## 10.4 What was adjusted for the port
 
@@ -117,6 +133,11 @@ The same sources built for both targets were compared:
 Times differ (qemu-user emulates the instruction), **node counts and scores
 must not**: any divergence would be a portability bug, not an acceptable
 difference.
+
+Reproducibility: from a plain archive of the commit (`git archive HEAD`),
+`make test` passes on x86-64 and the cross sequence of 10.3 produces an
+ARM64 binary that passes 322/322 under qemu. No unversioned file is needed;
+the binary itself is deliberately not versioned.
 
 ## 10.6 Known limits
 
