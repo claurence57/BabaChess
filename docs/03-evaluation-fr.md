@@ -28,9 +28,10 @@ position simplement gagnante.
 
 ## 3.3 Valeur des pièces
 
-La table classique sert de socle : pion 100, cavalier 320, fou 330, tour 500,
-dame 900, roi 0. Le fou vaut un peu plus que le cavalier, la tour un peu moins de
-cinq pions. Le roi vaut zéro car il ne peut être capturé ; sa valeur se joue dans
+La table classique sert de socle ; les valeurs réglées de BabaChess sont pion 100,
+cavalier 320, fou 330, tour 484, dame 996 et roi 0. Le fou vaut un peu plus que
+le cavalier, la tour un peu moins de cinq pions. Le roi vaut zéro car il ne peut
+être capturé ; sa valeur se joue dans
 la sécurité. Ces nombres sont des conventions que le réglage automatique ajuste.
 
 ## 3.4 Tables pièce-case
@@ -54,7 +55,7 @@ vient du matériel restant (4 par cavalier, 4 par fou, 9 par tour, 16 par dame,
 plafonné à 100) : 100 au départ, 0 dans une finale de rois et pions.
 
 BabaChess porte la paire `Opening` / `End_Game` dans un `Tapered_Score_Type` et
-l'interpole par `Blend` : paire de fous de 20 à 45, tour sur la 7ᵉ de 15 à 35,
+l'interpole par `Blend` : paire de fous de 26 à 57, tour sur la 7ᵉ de 3 à 25,
 pions passés à bonus croissant avec la rangée, `King_End_PST` qui corrige le roi
 en finale.
 
@@ -96,7 +97,7 @@ La sécurité du roi repère les attaquants autour de lui et les faiblesses de s
 abri : bouclier de pions, colonnes ouvertes, avancée adverse (pion-storm). Le
 danger est **non linéaire**, une attaque coordonnée pesant plus que la somme des
 pièces. C'est le terme le plus délicat : BabaChess le limite à l'ouverture et au
-milieu de jeu (`Phase >= King_Safety_Min_Phase`) et le garde gelé.
+milieu de jeu (`P_KS_Lo` / `P_KS_Hi`) et le garde gelé.
 
 ## 3.7 Échellisation des positions nulles
 
@@ -104,8 +105,10 @@ Une position gagnante sur le papier peut être nulle en pratique : pièce de plu
 sans aucun pion, ou fous de couleurs opposées. Garder tout le bonus matériel y
 pousse la recherche à se battre pour un gain inexistant. L'**échellisation des
 nulles** multiplie alors le score par un facteur inférieur à un. BabaChess calcule
-un `Scale_Factor` sur 64 : sans pion et avec au plus une pièce mineure d'avance,
-0, 4 ou 14 ; fous de couleurs opposées seuls, `Scale_OCB`.
+un `Scale_Factor` sur 64 : le camp favorisé n'a pas de pion, possède au moins
+autant de matériel non-pion que l'adversaire et au plus une pièce mineure de plus.
+Selon le matériel restant, le facteur vaut 0, 4 ou 14. L'ancienne branche
+`Scale_OCB`, mesurée sans gain, a été retirée au §107.
 
 ## 3.8 Symétrie de l'évaluation
 

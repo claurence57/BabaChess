@@ -131,7 +131,7 @@ de répétition, horloge, livre) et le dispatch des commandes ; il ne touche
 (`Line_Writer`) fourni par `babachess.adb`, qui le branche sur le verrou console
 de `BBChess.Search` (le même que la tâche de recherche UCI asynchrone). Ses
 sous-paquet `.UCI` ne contient que des **parsers purs**, testés sans entrée
-standard. La couche XBoard a été retirée en 1.5.0 : le moteur est UCI seulement.
+standard. La couche XBoard a été retirée en 1.6.0 : le moteur est UCI seulement.
 
 ### Flux de données
 

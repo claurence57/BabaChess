@@ -43,7 +43,7 @@ run() {
 }
 
 # 250 games per (thread count, cadence) cell. The XBoard cells are gone: the
-# engine speaks UCI only (XBoard support was removed in 1.5.0).
+# engine speaks UCI only (XBoard support was removed in 1.6.0).
 run uci    1 "10+0.1"
 run uci    4 "30+0.3"
 

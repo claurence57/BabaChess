@@ -212,6 +212,9 @@ package BBChess.Eval.Tables is
    -- Automatic tuning interface: the scalar constants are held in the Params
    -- table and can be overridden by name ("P_Mobility_N 5", and the PST
    -- entries as "P_PST_<T>_<row>_<file>").
+   --  Values are checked before mutation: piece values 0..10_000, signed
+   --  weights and table entries ±10_000, switches 0..1, phases/percent 0..100.
+   --  Invalid known values raise Constraint_Error; unknown names stay inert.
    procedure Set_Param (Name : in String; Value : in Integer);
    procedure Set_Real_Param (Name : in String; Value : in Float);
    procedure Load_Params (File_Name : in String);

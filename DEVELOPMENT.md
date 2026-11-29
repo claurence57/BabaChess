@@ -3690,3 +3690,69 @@ constante à replier, davantage de couverture et aucun avertissement masqué.
 - A/B entrelacé statique : profondeur 12, médiane +2,21 % de temps ; profondeur
   14, médiane −2,14 %, moyenne +1,17 %. Les dispersions sont larges : aucun gain
   ou ralentissement n'est établi.
+
+## 110. Évaluation statique : diagnostic, contrats et bornes
+
+Audit ciblé de `BBChess.Eval`, `Eval.Tables`, leurs appelants UCI/recherche,
+`Tunable`, `Board` et les tests, avec GNAT 13.3.0 en Ada 2012. Aucun nouveau
+terme positionnel et aucune optimisation spéculative.
+
+### 110.1 Diagnostic et échelle de nulle
+
+Le RED confirme que la ligne « mobility & threats » mélangeait la mobilité,
+les bonus de tours sur 7ᵉ/colonnes et les menaces de mineures contre tours et
+dames. `Mobility_Term` produit maintenant trois totaux séparés en plus du danger
+optionnel ; `Static` et `Trace` les additionnent dans le même ordre. La commande
+`eval` affiche `mobility`, `rook activity` et `minor threats`. Un test isole
+chaque contribution et vérifie `Breakdown = Static`, y compris en miroir.
+
+Le comportement attendu de `Scale_Factor` est défini ainsi : le camp favorisé
+n'a pas de pion, possède au moins autant de NPM que l'adversaire et au plus une
+mineure de plus. L'ancien test `NPM_S - NPM_W <= Piece_Value (Bishop)` acceptait
+aussi toute différence négative : un simple avantage positionnel du camp
+matériellement inférieur était donc atténué. La garde `NPM_S >= NPM_W` corrige
+ce cas ; les cas NPM supérieur et égal restent couverts, dans les deux couleurs.
+
+### 110.2 Rois, paramètres et matériel incrémental
+
+`Static`, `Evaluate` et `Breakdown` publient la précondition d'un roi blanc et
+d'un roi noir. FEN et les coups légaux l'établissent ; un `Position_Type` par
+défaut ne la respecte pas. Comme pour Board au §109, `Static` est `No_Inline`
+sous `ASSERTS` pour que GNAT ne perde pas son contrat à `-O3`.
+
+Les paramètres connus sont validés avant écriture : matériel 0..10 000, poids et
+tables ±10 000, interrupteurs 0..1, phases et pourcentage 0..100. La borne
+couvre notamment le produit menace × dame. Les fichiers `max.params` et
+`min.params` reconstruisent toutes les valeurs à ces bornes : trois positions
+denses s'évaluent sans débordement en checked/debug.
+
+`Tunable.Load_File` ne capture que `Integer'Value`/`Float'Value` pour choisir le
+setter. Une `Constraint_Error` du setter est une vraie erreur de valeur : elle
+n'est plus transformée en paramètre réel, le fichier est fermé puis l'exception
+propagée. Les noms inconnus et jetons non numériques conservent leur comportement
+historique sans effet.
+
+Les nouveaux tests parcourent les coups légaux d'une position avec capture,
+promotion et coup calme. `Position.Material` égale `Compute_Material` après
+chaque coup et annulation ; FEN et clé sont restaurés. Le premier oracle
+comparait le record entier et a échoué sur `Squares` après annulation : c'est
+l'attente qui était fausse, car les cases vides peuvent conserver une entrée
+périmée (§109). La comparaison porte donc sur la position observable, pas sur
+cette donnée interne.
+
+### 110.3 Vérification
+
+- debug `-gnatwe` et checked : **299/299** ; release et portable : **289/289** ;
+- perft CPW : **30/30** jusqu'à profondeur 5 ; symétrie : **0/3000** ;
+- `--eval-fens` : aucune différence sur les 30 positions des deux corpus de
+  référence avec les paramètres par défaut ; les cas ciblés de `Scale_Factor`
+  changent comme prévu ;
+- bench 9/12/14 : **467 051 / 1 809 934 / 4 767 382**, inchangé ;
+- dix paires A/B entrelacées à profondeur 12 : médiane **+0,05 %** de temps,
+  moyenne +2,77 %, extrêmes −12,53 % à +40,89 %. Aucun effet de vitesse n'est
+  établi ; aucune optimisation n'est revendiquée.
+
+Un run final direct après un autre mode a provisoirement échoué sur les contrats
+Board à cause d'objets inchangés dans `obj/`. Les quatre builds ont été relancés
+avec `obj/` nettoyé à chaque mode, comme le fait le Makefile : tous sont verts.
+Aucun commit ni gain Elo n'est associé à ce chantier.

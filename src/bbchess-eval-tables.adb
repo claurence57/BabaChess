@@ -56,12 +56,45 @@ package body BBChess.Eval.Tables is
       end loop;
    end Rebuild_Material_PST;
 
+   --  Bound every stored value before mutating a table. These ranges leave
+   --  ample tuning headroom while keeping every product in 32-bit Integer:
+   --  even a threat weight multiplied by a queen is at most 100_000_000.
+   Max_Weight : constant Integer := 10_000;
+
+   procedure Check_Weight (Value : in Integer) is
+   begin
+      if Value not in -Max_Weight .. Max_Weight then
+         raise Constraint_Error with "evaluation weight outside safe range";
+      end if;
+   end Check_Weight;
+
+   procedure Check_Param (Id : in Param_Id; Value : in Integer) is
+   begin
+      case Id is
+         when P_Pawn | P_Knight | P_Bishop | P_Rook | P_Queen =>
+            if Value not in 0 .. Max_Weight then
+               raise Constraint_Error with "piece value outside safe range";
+            end if;
+         when P_Passed_Rear | P_Scale_NoPawn | P_Mob_Area =>
+            if Value not in 0 .. 1 then
+               raise Constraint_Error with "switch parameter outside 0 .. 1";
+            end if;
+         when P_Passed_Blocked | P_KS_Lo | P_KS_Hi =>
+            if Value not in 0 .. 100 then
+               raise Constraint_Error with "percentage/phase outside 0 .. 100";
+            end if;
+         when others =>
+            Check_Weight (Value);
+      end case;
+   end Check_Param;
+
    procedure Set_Param (Name : in String; Value : in Integer) is
       use Ada.Characters.Handling;
       U : constant String := To_Upper (Name);
    begin
       for Id in Param_Id loop
          if U = Param_Id'Image (Id) then
+            Check_Param (Id, Value);
             Params (Id) := Value;
             if Id in P_Pawn | P_Knight | P_Bishop | P_Rook | P_Queen then
                Rebuild_Material_PST;
@@ -77,6 +110,7 @@ package body BBChess.Eval.Tables is
       if U'Length = 13 and then U (U'First .. U'First + 11) = "P_PASSED_OP_"
         and then U (U'Last) in '0' .. '7'
       then
+         Check_Weight (Value);
          Passed_Pawn_Opening (Character'Pos (U (U'Last)) - Character'Pos ('0'))
            := Value;
          return;
@@ -84,6 +118,7 @@ package body BBChess.Eval.Tables is
       if U'Length = 13 and then U (U'First .. U'First + 11) = "P_PASSED_EG_"
         and then U (U'Last) in '0' .. '7'
       then
+         Check_Weight (Value);
          Passed_Pawn_Endgame (Character'Pos (U (U'Last)) - Character'Pos ('0'))
            := Value;
          return;
@@ -94,6 +129,7 @@ package body BBChess.Eval.Tables is
         and then U (U'Last - 2) in '0' .. '7'
         and then U (U'Last - 3) = '_'
       then
+         Check_Weight (Value);
          declare
             T   : constant String := U (U'First + 6 .. U'Last - 4);
             Row : constant Natural :=

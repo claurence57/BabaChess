@@ -49,18 +49,36 @@ package body BBChess.Tunable is
                      declare
                         V : constant String := S (VStart .. S'Last);
                      begin
-                        -- Integer parameters are the common case; a real
-                        -- parameter (fractional value) fails Integer'Value
-                        -- and is applied by the real setter.
+                        declare
+                           Int_Value : Integer := 0;
+                           Is_Integer : Boolean := True;
                         begin
-                           Set_Integer (Name, Integer'Value (V));
-                        exception
-                           when Constraint_Error =>
+                           --  Only Integer'Value syntax errors enter the real
+                           --  fallback. A Constraint_Error raised by a setter
+                           --  is a rejected value and must propagate, not be
+                           --  silently reclassified as a real parameter.
+                           begin
+                              Int_Value := Integer'Value (V);
+                           exception
+                              when Constraint_Error => Is_Integer := False;
+                           end;
+                           if Is_Integer then
+                              Set_Integer (Name, Int_Value);
+                           else
+                              declare
+                                 Real_Value : Float := 0.0;
+                                 Is_Real : Boolean := True;
                               begin
-                                 Set_Real (Name, Float'Value (V));
-                              exception
-                                 when Constraint_Error => null;
+                                 begin
+                                    Real_Value := Float'Value (V);
+                                 exception
+                                    when Constraint_Error => Is_Real := False;
+                                 end;
+                                 if Is_Real then
+                                    Set_Real (Name, Real_Value);
+                                 end if;
                               end;
+                           end if;
                         end;
                      end;
                   end if;
@@ -72,6 +90,11 @@ package body BBChess.Tunable is
    exception
       when Ada.IO_Exceptions.Name_Error =>
          Ada.Text_IO.Put_Line ("warning: cannot open params file " & File_Name);
+      when others =>
+         if Ada.Text_IO.Is_Open (F) then
+            Ada.Text_IO.Close (F);
+         end if;
+         raise;
    end Load_File;
 
 end BBChess.Tunable;

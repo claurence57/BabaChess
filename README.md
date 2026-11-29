@@ -37,7 +37,7 @@ representation. It builds with `gprbuild` and speaks **UCI**.
 - **Polyglot** opening book and **Syzygy** endgame tablebases (via a vendored
   Fathom probe).
 - Soft/hard time management with `movestogo` support.
-- Integral self-test suite (251 checks, 258 in assertion builds), with a non-zero
+- Integral self-test suite (289 checks, 299 in assertion builds), with a non-zero
   exit status on failure: perft 1-5, Zobrist, packed moves, FEN validation, search,
   repetition, SEE, Polyglot keys, book-file hardening and protocol parsing.
 
@@ -71,7 +71,7 @@ optimization history.
 ## Testing
 
 ```bash
-./bin/babachess --selftest    # 251 checks (258 with assertions): perft, Zobrist,
+./bin/babachess --selftest    # 289 checks (299 with assertions): perft, Zobrist,
                               # SEE, Polyglot (+ book hardening, protocol)
 ./bin/babachess --bench 9     # 8 fixed positions at depth 9 -> nodes/time/knps
 ```
@@ -93,7 +93,7 @@ software PEXT, ~25% slower). Pick **one**:
 | AMD Zen 1 / Zen 2 (microcoded PEXT) | try both; `portable` is often faster |
 
 Verify integrity against the published `SHA256SUMS`. Each archive contains the
-binary, `LICENSE`, `NOTICE.md`, `src/fathom/LICENSE`, `README-en.md`,
+binary, `LICENSE`, `NOTICE.md`, `src/fathom/LICENSE`, `README.md`, `README-fr.md`,
 `RELEASE_NOTES_<version>.md` and the bundled book at `books/book.bin`.
 
 > **Note.** The historical `bb-1.0` / `bb-2.0` tags belong to AdaChess-BB
@@ -124,7 +124,7 @@ Sanity check:
 ```bash
 printf 'uci\nquit\n' | ./babachess    # -> id name BabaChess <version> ... uciok
 ./bin/babachess --version             # -> BabaChess <version>
-./bin/babachess --selftest            # -> 251 checks passed (258 in debug/checked)
+./bin/babachess --selftest            # -> 289 checks passed (299 in debug/checked)
 ```
 
 ## Using the engine

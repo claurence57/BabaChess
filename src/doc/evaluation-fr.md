@@ -25,7 +25,7 @@ flowchart TD
     M --> S["Static = Material + Blend"]
     BL --> S
     S --> E["Evaluate = +/- Static + Tempo"]
-    P --> KS["King_Safety seulement si<br/>Phase >= King_Safety_Min_Phase"]
+    P --> KS["King_Safety selon<br/>P_KS_Lo / P_KS_Hi"]
     KS --> W
 ```
 
@@ -39,7 +39,7 @@ ajoute `Tempo`.
 ## 2. Matériel et tables pièce-case (PST)
 
 Les valeurs matérielles viennent de `Params` via `Piece_Value` : `P_Pawn` 100,
-`P_Knight` 320, `P_Bishop` 330, `P_Rook` 500, `P_Queen` 900, roi 0.
+`P_Knight` 320, `P_Bishop` 330, `P_Rook` 484, `P_Queen` 996, roi 0.
 
 Chaque pièce a une table `PST_Table` de 8×8 : `Pawn_PST`, `Knight_PST`,
 `Bishop_PST`, `Rook_PST`, `Queen_PST`, `King_PST`. `PST` lit la table dans le
@@ -77,13 +77,13 @@ flowchart LR
 `Game_Phase` reprend le comptage classique : 4 par cavalier, 4 par fou, 9 par
 tour, 16 par dame, pour les deux camps, plafonné à 100. La position de départ
 vaut 100, une finale de rois et pions vaut 0. L'intérêt du tapered : chaque
-terme décrit un comportement différent selon la phase. La paire de fous vaut 20
-puis 45 (`P_Bishop_Pair_Op` / `P_Bishop_Pair_Eg`) ; une tour sur la 7ᵉ passe de
-15 à 35 (`P_Rook7_Op` / `P_Rook7_Eg`) ; les pions passés ont **deux tables**
-dont le bonus grimpe de 5 à 130 cp avec la rangée ; le roi est corrigé en finale
+terme décrit un comportement différent selon la phase. La paire de fous vaut 26
+puis 57 (`P_Bishop_Pair_Op` / `P_Bishop_Pair_Eg`) ; une tour sur la 7ᵉ passe de
+3 à 25 (`P_Rook7_Op` / `P_Rook7_Eg`) ; les pions passés ont **deux tables**
+par rangée, réglées séparément en ouverture et finale ; le roi est corrigé en finale
 par `King_End_PST (K_Row, K_File) - PST (King, ...)`, un écart nul en ouverture
 devenu bonus centralisateur. `Both` duplique une même valeur dans les deux
-champs (cas de la mobilité).
+champs (termes plats).
 
 ## 4. Termes positionnels, calculés par couleur
 
@@ -108,9 +108,8 @@ atteignables selon l'occupation et on compte
 ses propres pièces **et les cases attaquées par un pion adverse** (zone de
 mobilité, `P_MOB_AREA`, activée depuis §73 de `DEVELOPMENT.md`). La mobilité est
 **pondérée par phase** : les poids d'ouverture valent `Mobility_N` (4),
-`Mobility_B` (4), `Mobility_R` (2), `Mobility_Q` (1), et les poids de finale
-`Mobility_N_Eg`, `Mobility_B_Eg`, `Mobility_R_Eg`, `Mobility_Q_Eg` (défaut
-**égal** aux poids d'ouverture, donc taper neutre par défaut). Cavalier et fou
+`Mobility_B` (6), `Mobility_R` (6), `Mobility_Q` (3), et les poids de finale
+sont réglés indépendamment (2, 2, 6, 9). Cavalier et fou
 sont les plus sensibles à leur liberté, la dame est peu pondérée pour ne pas
 « compenser » seule une position passive.
 
@@ -176,16 +175,15 @@ progressivement le roi.
 
 ### 4.5 Sécurité du roi (terme sensible, gelé)
 
-`King_Safety` n'est ajouté que si `Phase >= King_Safety_Min_Phase` (20) : c'est
-un terme d'ouverture / milieu de jeu, **actuellement considéré comme sensible et
-laissé gelé**. La version en place calcule :
+`King_Safety` est piloté par `P_KS_Lo` / `P_KS_Hi` (20/20 par défaut : seuil
+strict ; Lo < Hi produit une rampe linéaire). La version en place calcule :
 
 - deux zones précalculées autour du roi : `Near_Zone` (distance 1, case du roi
   incluse pour qu'un échec compte) et `Far_Zone` (distance 2, demi-poids) ;
 - un danger **non linéaire** `- (Near_Danger * (Attackers + 1)) / 2 - Far_Danger`,
-  `Near_Danger` additionnant `P_Atk_N` (10), `P_Atk_B` (10), `P_Atk_R` (16),
-  `P_Atk_Q` (24) : une attaque coordonnée pèse plus que la somme des attaquants ;
-- `P_Exposed` (28) si le roi a quitté sa rangée arrière ;
+  `Near_Danger` additionnant `P_Atk_N` (12), `P_Atk_B` (12), `P_Atk_R` (2),
+  `P_Atk_Q` (16) : une attaque coordonnée pèse plus que la somme des attaquants ;
+- `P_Exposed` (4) si le roi a quitté sa rangée arrière ;
 - un **bouclier de pions** sur l'aile du roi (colonnes 0..2 ou 5..7) :
   `P_Shield1` / `P_Shield2` / `P_Shield3` selon la rangée du pion le plus
   avancé, ou `P_OpenFile` si la colonne est vide ;
@@ -214,7 +212,9 @@ ou un fou attaquant une tour ou une dame ennemie rapporte
 avant, ≈ 3,5/30 après) reste **dans le bruit** à cette taille d'échantillon : la
 recherche temporisée, non déterministe, rend les petits écarts immesurables sans
 un vrai SPRT de plusieurs centaines de parties. Le terme est conservé, avec
-cette réserve documentée.
+cette réserve documentée. Dans le `Breakdown`, les attaques de pions, les menaces
+de mineures, la mobilité et l'activité des tours sont quatre contributions
+distinctes, même si elles partagent les mêmes ensembles d'attaques.
 
 ## 5. Tempo
 
@@ -264,7 +264,8 @@ règle d'or (`DEVELOPMENT.md` § 8). Le self-test vérifie aussi la cohérence d
 ## 7. Paramètres tunables et outillage
 
 Toutes les constantes scalaires de l'évaluation sont regroupées dans le tableau
-`Params` de type `Param_Array`. Les constantes nommées du code
+`Params` de type `Param_Array`. Les valeurs matérielles par défaut sont 100, 320,
+330, 484 et 996. Les constantes nommées du code
 (`Bishop_Pair_Opening`, `Mobility_N`, `Rook_On_7th_Opening`, `Pawn_Shield_Row1`,
 `King_Attack_Queen`, `Threat_Pawn`, etc.) sont des `renames` sur `Params`, donc
 le reste de l'évaluation ne change pas. `bbchess-eval.ads` expose
@@ -275,7 +276,13 @@ Côté ligne de commande : `--dump-params` imprime la table, `--params <fichier>
 charge un jeu avant tout mode sans rebuild, et `--eval-fens <fichier>` sort
 l'évaluation statique blanche de chaque FEN pour alimenter un tuner.
 
-Les 44 identifiants de `Param_Id` couvrent le matériel, la paire de fous, la
+Les poids, valeurs matérielles et entrées de tables sont bornés à ±10 000 (les
+valeurs matérielles restent positives), les interrupteurs à 0..1 et les phases
+au pourcentage de blocage à 0..100. Une valeur connue hors limite lève
+`Constraint_Error` avant toute écriture ; le loader ferme alors le fichier et
+propage l'erreur au lieu de la faire passer pour un paramètre réel.
+
+Les 50 identifiants de `Param_Id` couvrent le matériel, la paire de fous, la
 mobilité (poids d'ouverture et de finale, `P_Mobility_*` / `P_Mobility_*_Eg`),
 les tours (7ᵉ, colonnes, connectées), la structure de pions, la sécurité du roi
 et les menaces. Les bonus passés protégés ont leurs propres identifiants

@@ -25,7 +25,7 @@ flowchart TD
     M --> S["Static = Material + Blend"]
     BL --> S
     S --> E["Evaluate = +/- Static + Tempo"]
-    P --> KS["King_Safety only if<br/>Phase >= King_Safety_Min_Phase"]
+    P --> KS["King_Safety controlled by<br/>P_KS_Lo / P_KS_Hi"]
     KS --> W
 ```
 
@@ -38,7 +38,7 @@ and Black, the two vectors **subtracted** term by term, finally `Blend`.
 ## 2. Material and piece-square tables (PST)
 
 The material values come from `Params` via `Piece_Value`: `P_Pawn` 100,
-`P_Knight` 320, `P_Bishop` 330, `P_Rook` 500, `P_Queen` 900, king 0.
+`P_Knight` 320, `P_Bishop` 330, `P_Rook` 484, `P_Queen` 996, king 0.
 
 Each piece has an 8×8 `PST_Table`: `Pawn_PST`, `Knight_PST`, `Bishop_PST`,
 `Rook_PST`, `Queen_PST`, `King_PST`. `PST` reads the table in the colour's frame
@@ -76,13 +76,13 @@ flowchart LR
 `Game_Phase` follows the classic count: 4 per knight, 4 per bishop, 9 per rook,
 16 per queen, for both sides, capped at 100. The starting position is worth 100,
 a kings-and-pawns endgame is worth 0. The point of tapering: each term behaves
-differently depending on the phase. The bishop pair is worth 20 then
-45 (`P_Bishop_Pair_Op` / `P_Bishop_Pair_Eg`); a rook on the 7th goes from 15 to
-35 (`P_Rook7_Op` / `P_Rook7_Eg`); passed pawns have **two tables** whose bonus
-climbs from 5 to 130 cp with the rank; the king is corrected in the endgame by
+differently depending on the phase. The bishop pair is worth 26 then
+57 (`P_Bishop_Pair_Op` / `P_Bishop_Pair_Eg`); a rook on the 7th goes from 3 to
+25 (`P_Rook7_Op` / `P_Rook7_Eg`); passed pawns have **two per-rank tables**, tuned
+separately for opening and endgame; the king is corrected in the endgame by
 `King_End_PST (K_Row, K_File) - PST (King, ...)`, a zero difference in the
 opening that becomes a centralising bonus. `Both` duplicates a single value in
-both fields (the mobility case).
+both fields (flat terms).
 
 ## 4. Positional terms, computed per colour
 
@@ -106,11 +106,10 @@ squares according to the occupancy and we count
 `Popcount (Piece_Attacks and Free)` where `Free` excludes the squares occupied
 by one's own pieces **and the squares attacked by an enemy pawn** (mobility
 area, `P_MOB_AREA`, enabled since §73 of `DEVELOPMENT.md`). Mobility is
-**weighted by phase**: the opening weights are `Mobility_N` (4), `Mobility_B`
-(4), `Mobility_R` (2), `Mobility_Q` (1), and the endgame weights
-`Mobility_N_Eg`, `Mobility_B_Eg`, `Mobility_R_Eg`, `Mobility_Q_Eg` (default
-**equal** to the opening weights, so a neutral taper by default). Knight and
-bishop are the most sensitive to their freedom, the queen is lightly weighted so
+**phase-weighted**: the opening weights are `Mobility_N` (4), `Mobility_B` (6),
+`Mobility_R` (6), `Mobility_Q` (3), and the endgame weights are tuned
+independently (2, 2, 6, 9). Knight and bishop are the most sensitive to their
+freedom, the queen is lightly weighted so
 as not to single-handedly "compensate" a passive position.
 
 ### 4.2 Rooks (7th, open, semi-open, connected files)
@@ -175,18 +174,17 @@ recentres the king.
 
 ### 4.5 King safety (sensitive term, frozen)
 
-`King_Safety` is only added if `Phase >= King_Safety_Min_Phase` (20): it is an
-opening / middlegame term, **currently considered sensitive and left frozen**.
-The version in place computes:
+`King_Safety` is controlled by `P_KS_Lo` / `P_KS_Hi` (20/20 by default: a hard
+threshold; Lo < Hi gives a linear ramp). The version in place computes:
 
 - two precomputed zones around the king: `Near_Zone` (distance 1, the king's
   square included so that a check counts) and `Far_Zone` (distance 2, half
   weight);
 - a **non-linear** danger `- (Near_Danger * (Attackers + 1)) / 2 - Far_Danger`,
-  `Near_Danger` summing `P_Atk_N` (10), `P_Atk_B` (10), `P_Atk_R` (16),
-  `P_Atk_Q` (24): a coordinated attack weighs more than the sum of the
+  `Near_Danger` summing `P_Atk_N` (12), `P_Atk_B` (12), `P_Atk_R` (2),
+  `P_Atk_Q` (16): a coordinated attack weighs more than the sum of the
   attackers;
-- `P_Exposed` (28) if the king has left its back rank;
+- `P_Exposed` (4) if the king has left its back rank;
 - a **pawn shield** on the king's wing (files 0..2 or 5..7):
   `P_Shield1` / `P_Shield2` / `P_Shield3` according to the rank of the most
   advanced pawn, or `P_OpenFile` if the file is empty;
@@ -214,7 +212,8 @@ a bishop attacking an enemy rook or queen yields
 (≈ 1.5/30 before, ≈ 3.5/30 after) stays **within the noise** at this sample
 size: timed, non-deterministic search makes small differences unmeasurable
 without a real SPRT of several hundred games. The term is kept, with this caveat
-documented.
+documented. In `Breakdown`, pawn threats, minor threats, mobility and rook
+activity are four distinct contributions, even when they share attack sets.
 
 ## 5. Tempo
 
@@ -263,7 +262,8 @@ rule (`DEVELOPMENT.md` § 8). The self-test also verifies the consistency of
 ## 7. Tunable parameters and tooling
 
 All the scalar constants of the evaluation are grouped in the `Params` array of
-type `Param_Array`. The named constants of the code (`Bishop_Pair_Opening`,
+type `Param_Array`. The default piece values are 100, 320, 330, 484 and 996.
+The named constants of the code (`Bishop_Pair_Opening`,
 `Mobility_N`, `Rook_On_7th_Opening`, `Pawn_Shield_Row1`, `King_Attack_Queen`,
 `Threat_Pawn`, etc.) are `renames` on `Params`, so the rest of the evaluation
 does not change. `bbchess-eval.ads` exposes `Set_Param (Name, Value)` (e.g.
@@ -274,7 +274,12 @@ On the command-line side: `--dump-params` prints the table, `--params <file>`
 loads a set before any mode without a rebuild, and `--eval-fens <file>` outputs
 the white static evaluation of each FEN to feed a tuner.
 
-The 44 identifiers of `Param_Id` cover the material, the bishop pair, mobility
+Weights, material values and table entries are bounded to ±10,000 (piece values
+remain non-negative), switches to 0..1, and phases/blocking percentage to 0..100.
+A known out-of-range value raises `Constraint_Error` before any write; the loader
+closes the file and propagates the error instead of treating it as a real parameter.
+
+The 50 identifiers of `Param_Id` cover the material, the bishop pair, mobility
 (opening and endgame weights, `P_Mobility_*` / `P_Mobility_*_Eg`), the rooks
 (7th, files, connected), the pawn structure, king safety and threats. The
 protected passed bonuses have their own identifiers (`P_Protected_Op` /

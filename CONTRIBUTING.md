@@ -78,8 +78,8 @@ Any tuned set must be confirmed by a long SPRT before adoption.
 
 - **`docs/`** — the general, pedagogical, bilingual guide *How to build a
   chess engine*, one chapter per topic in `-en.md` and `-fr.md`.
-- **`src/doc/`** — the technical reference for this engine (French).
-- Keep `README-en.md` (English) and `README-fr.md` in sync.
+- **`src/doc/`** — the bilingual technical reference for this engine.
+- Keep `README.md` (English) and `README-fr.md` in sync.
 
 ## Style
 

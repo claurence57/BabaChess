@@ -24,7 +24,7 @@
 # Env overrides: ALPHA (0.05), BETA (0.05), OPENINGS, PROTO (uci), MAXMOVES (200),
 #                NODES (unset)
 #
-# The engine speaks UCI only (XBoard support was removed in 1.5.0).
+# The engine speaks UCI only (XBoard support was removed in 1.6.0).
 #
 # Fixed-node mode (measure search quality independently of CPU speed):
 #   NODES=20000 scripts/sprt.sh 1+0.1 0 5 200 7 old new

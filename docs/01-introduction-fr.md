@@ -42,7 +42,8 @@ La **représentation** est le premier choix de conception. La représentation
 directions pièce par pièce. La représentation **bitboard** décrit chaque ensemble
 de pièces par un entier de 64 bits, un bit par case, et calcule les attaques par
 décalages et masques. BabaChess a migré de l'une à l'autre en forkant AdaChess :
-12 bitboards (un par type de pièce) plus les couleurs et l'occupation totale.
+12 bitboards (un par type de pièce), les occupations par couleur et l'occupation
+totale, regroupés avec la table des cases dans le `Board_State` privé.
 
 Au-dessus de la représentation, la **génération de coups** produit la liste des
 coups légaux. C'est la brique la plus sollicitée : la recherche l'appelle à
@@ -65,8 +66,10 @@ textuel standard. Il en existe deux, tous deux encore en usage.
 `setboard`, `usermove`, `level` et `time`, et répond `move` au lieu de `bestmove`.
 
 Un même moteur peut parler les deux et choisir selon la première commande reçue.
-BabaChess fonctionne ainsi : la commande `uci` active le mode UCI, `xboard` le
-mode XBoard, et tout le dispatch vit dans `BBChess.Protocol.Process`.
+BabaChess ne le fait plus : depuis 1.6.0, il est **UCI uniquement**. La commande
+`uci` active le protocole dans `BBChess.Protocol.Process` ; les commandes XBoard,
+dont `xboard`, sont ignorées. Un GUI limité à XBoard doit passer par un adaptateur
+UCI externe.
 
 ## 1.4 Ce qui fait la force d'un moteur
 
@@ -96,12 +99,12 @@ note les feuilles, et le meilleur coup remonte jusqu'au protocole qui le renvoie
 
 ```mermaid
 flowchart LR
-    GUI["Interface graphique\n(Arena, Cute Chess...)"] -->|"commandes\nUCI / XBoard"| Proto["Protocole\nBBChess.Protocol"]
+    GUI["Interface graphique\n(Arena, Cute Chess...)"] -->|"commandes\nUCI"| Proto["Protocole\nBBChess.Protocol"]
     Proto --> Board["Position\nBBChess.Board"]
     Board --> Movegen["Génération de coups\nBBChess.Movegen"]
     Movegen --> Search["Recherche\nBBChess.Search"]
     Search <--> Eval["Évaluation\nBBChess.Eval"]
-    Search <--> TT["Table de transposition\nBBChess.Hash"]
+    Search <--> TT["Table de transposition\nBBChess.Search.TT"]
     Book["Livre Polyglot\nBBChess.Polyglot"] -.->|"coup direct"| Search
     TB["Tablebases Syzygy\nBBChess.Syzygy"] -.->|"sondage finale"| Search
     Search --> Proto
@@ -131,21 +134,20 @@ Le trajet d'un coup, en mode UCI, tient en quelques étapes.
 8. Le GUI applique le coup et renvoie la position suivante ; la boucle
    recommence.
 
-En mode XBoard, le déroulement est identique en d'autres termes : `usermove
-e2e4` joue le coup de l'adversaire, `go` déclenche la recherche, et le moteur
-répond `move e2e4`.
+Avec un GUI XBoard, ce flux doit être traduit par un adaptateur externe :
+BabaChess n'accepte plus directement `usermove` et ne répond plus `move`.
 
 ## 1.7 BabaChess comme exemple
 
 BabaChess illustre chacun de ces points. C'est un moteur **bitboard** en **Ada
 2012**, construit avec `gprbuild` depuis `babachess.gpr` vers `bin/babachess`. Il
-parle UCI et XBoard, gère un livre **Polyglot**, sonde les tablebases **Syzygy**
-(via la bibliothèque C Fathom) et fait tourner une recherche multi-thread **Lazy
-SMP**.
+parle **UCI uniquement**, gère un livre **Polyglot**, sonde les tablebases
+**Syzygy** (via la bibliothèque C Fathom) et fait tourner une recherche
+multi-thread **Lazy SMP**.
 
 Sa structure suit le schéma général : `BBChess.Protocol` pilote la session et
 les commandes, `BBChess.Movegen` génère les coups, `BBChess.Search` cherche,
-`BBChess.Eval` évalue, et `BBChess.Hash` porte la table de transposition. Les
+`BBChess.Eval` évalue, et `BBChess.Search.TT` porte la table de transposition. Les
 chapitres qui suivent reprennent chaque brique et l'examinent dans ce code.
 
 ## Voir aussi
@@ -155,6 +157,6 @@ chapitres qui suivent reprennent chaque brique et l'examinent dans ce code.
 - `src/doc/bitboards-fr.md`, `recherche-fr.md`, `evaluation-fr.md`, `ouvertures-fr.md`,
   `finales-fr.md` : les composants un par un.
 - `src/babachess.adb` : point d'entrée et modes ligne de commande.
-- `src/bbchess-protocol.adb` : boucle de commandes et dispatch UCI / XBoard.
+- `src/bbchess-protocol.adb` : boucle de commandes et dispatch UCI.
 - Chapitres voisins : `02-board-and-movegen-fr.md`, `03-evaluation-fr.md`,
   `04-search-fr.md`.

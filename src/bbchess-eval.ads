@@ -25,7 +25,9 @@ package BBChess.Eval is
    -- Tempo bonus granted to the side to move (added by Evaluate).
    Tempo : constant Score_Type := 10;
 
-   function Static (Position : in Position_Type) return Score_Type with Inline;
+   function Static (Position : in Position_Type) return Score_Type
+     with Pre => Popcount (Piece_Board (Position, White_King)) = 1
+                 and then Popcount (Piece_Board (Position, Black_King)) = 1;
    -- Material + position, positive when White is better. Fully symmetric:
    -- Static(M) = -Static(P) when M mirrors P (rank flip + color swap).
 
@@ -35,6 +37,8 @@ package BBChess.Eval is
      (Material_Term,
       Bishop_Pair,
       Mobility,
+      Rook_Activity,
+      Minor_Threats,
       Connected_Rooks,
       Pawn_Structure,
       Pawn_Threats,
@@ -48,18 +52,32 @@ package BBChess.Eval is
    -- Phase from the remaining material: 100 = full opening, 0 = pure endgame.
 
    function Breakdown (Position : in Position_Type;
-                       Terms    : out Eval_Breakdown) return Score_Type;
+                       Terms    : out Eval_Breakdown) return Score_Type
+     with Pre => Popcount (Piece_Board (Position, White_King)) = 1
+                 and then Popcount (Piece_Board (Position, Black_King)) = 1;
    -- Same value as Static, plus each named term's white-positive contribution
    -- blended at the current phase (centipawns). Each term is blended on its
    -- own, so the rounded contributions can differ from the total by a
    -- centipawn or two (the engine blends the tapered sum once).
 
-   function Evaluate (Position : in Position_Type) return Score_Type;
+   function Evaluate (Position : in Position_Type) return Score_Type
+     with Pre => Popcount (Piece_Board (Position, White_King)) = 1
+                 and then Popcount (Piece_Board (Position, Black_King)) = 1;
    -- Static evaluation from the point of view of the side to move
    -- (convenient for a negamax framework), plus the Tempo bonus for the
    -- side to move. Note: because of the tempo, Evaluate is *not* exactly
    -- antisymmetric under a rank flip + color swap that keeps the same side
    -- to move; the pure antisymmetry holds on Static.
+   -- All three evaluators require exactly one king per colour. FEN loading
+   -- and legal moves establish this; the public contract excludes default or
+   -- otherwise incomplete positions.
+
+#if ASSERTS then
+   --  As in Board, prevent GNAT from inlining Static's contract away at -O3.
+   pragma No_Inline (Static);
+#else
+   pragma Inline (Static);
+#end if;
 
    function Material_PST_Value (Piece  : in Piece_Type;
                                 Square : in Square_Type) return Integer;

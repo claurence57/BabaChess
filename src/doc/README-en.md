@@ -131,7 +131,7 @@ history, clock, book) and the command dispatch; it **never** touches
 (`Line_Writer`) provided by `babachess.adb`, which wires it to the console
 lock of `BBChess.Search` (the same as the asynchronous UCI search task). Its
 sub-package `.UCI` contains only **pure parsers**, tested without standard
-input. The XBoard protocol layer was removed in 1.5.0: the engine is UCI only.
+input. The XBoard protocol layer was removed in 1.6.0: the engine is UCI only.
 
 ### Data flow
 

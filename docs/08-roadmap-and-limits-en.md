@@ -130,9 +130,10 @@ because knowing what fails stops you from retrying it later.
 ## 8.7 BabaChess as the example
 
 BabaChess is a classical handcrafted engine, roughly at the level of GNU Chess
-6.2.7. Its gains came in the order above: correctness from perft and 146
-self-tests, speed from bitboards with PEXT attacks, then move ordering, then a
-search work, then a Texel-tuned evaluation.
+6.2.7. Its gains came in the order above: correctness from perft and a self-test
+suite that now has 289 checks in release/portable and 299 with assertions, speed
+from bitboards with PEXT attacks, then move ordering, then search work, then a
+Texel-tuned evaluation.
 
 The kept gains survived long SPRT runs. Counter-move and history ordering and time
 management came first; a Texel tuning on self-play added more than a hundred Elo,
@@ -140,14 +141,15 @@ where the same method on human games had failed; later, passed-pawn knowledge an
 a mobility term that excludes squares attacked by enemy pawns earned their place
 one at a time.
 
-The rest is a long list of measured and rejected ideas, kept behind neutral
-parameters so the tree is unchanged when off: king-safety rework, phase mobility,
-several knowledge terms, quiescence checks, a two-ply continuation history, an
-improving flag, a material-imbalance term, incremental evaluation and a
-transposition-table rewrite. The pawn hash table was dropped as pawn
-evaluation is already cheap, and profile-guided optimisation measured slower. On this engine
-they met a **local optimum**, and the honest response was to record the
-measurement and move on.
+The rest is a long list of measured and rejected ideas: king-safety rework,
+phase mobility, several knowledge terms, quiescence checks, a two-ply continuation
+history, an improving flag, a material-imbalance term, incremental evaluation and
+a transposition-table rewrite. The development log records these negative results.
+Dormant variants and their parameters were removed; only settings still useful
+for future A/B tests remain exposed. The pawn hash table was dropped as pawn
+evaluation is already cheap, and profile-guided optimisation measured slower.
+On this engine they met a **local optimum**, and the honest response was to
+record the measurement and move on.
 
 The ladder is real and the last rungs are where the work becomes measurement
 rather than inspiration. A classical engine is a complete project, and its ceiling

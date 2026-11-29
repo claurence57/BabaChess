@@ -143,8 +143,10 @@ négatifs**, car savoir ce qui échoue vous empêche de le refaire plus tard.
 
 BabaChess est un moteur artisanal classique, à peu près au niveau de GNU Chess
 6.2.7. Ses gains sont venus dans l'ordre ci-dessus : correction par le perft et
-146 self-tests, vitesse par les bitboards à attaques PEXT, puis ordonnancement des
-coups, puis un important travail de recherche, puis une évaluation réglée à la Texel.
+une suite de self-tests qui compte aujourd'hui 289 contrôles en release/portable
+et 299 avec assertions, vitesse par les bitboards à attaques PEXT, puis
+ordonnancement des coups, puis un important travail de recherche, puis une
+évaluation réglée à la Texel.
 
 Les gains gardés ont survécu à de longs SPRT. L'ordonnancement counter-move et
 history et la gestion du temps sont venus en premier ; un réglage Texel sur des
@@ -153,15 +155,16 @@ humaines avait échoué ; plus tard, la connaissance des pions passés et un ter
 mobilité qui exclut les cases attaquées par les pions adverses ont gagné leur place
 un par un.
 
-Le reste est une longue liste d'idées mesurées et rejetées, conservées derrière des
-paramètres neutres pour que l'arbre soit inchangé lorsqu'elles sont éteintes :
-refonte de la sécurité du roi, mobilité par phase, plusieurs termes de
-connaissance, échecs en quiescence, continuation history à deux plis, flag
-« improving », terme d'imbalance matérielle, évaluation incrémentale et refonte de
-la table de transposition. La table de hachage des pions a été écartée car
-l'évaluation des pions est déjà bon marché, et l'optimisation guidée par profil s'est mesurée plus lente.
-Sur ce moteur, elles se heurtaient à un **optimum local**, et la réponse honnête
-était d'enregistrer la mesure et de passer à la suite.
+Le reste est une longue liste d'idées mesurées et rejetées : refonte de la
+sécurité du roi, mobilité par phase, plusieurs termes de connaissance, échecs en
+quiescence, continuation history à deux plis, flag « improving », terme
+d'imbalance matérielle, évaluation incrémentale et refonte de la table de
+transposition. Le journal conserve ces résultats négatifs. Les variantes
+dormantes et leurs paramètres ont été retirés ; seuls les réglages encore utiles
+à de futurs A/B restent exposés. La table de hachage des pions a été écartée car
+l'évaluation des pions est déjà bon marché, et l'optimisation guidée par profil
+s'est mesurée plus lente. Sur ce moteur, elles se heurtaient à un **optimum local**,
+et la réponse honnête était d'enregistrer la mesure et de passer à la suite.
 
 L'échelle est réelle et les derniers barreaux sont là où le travail devient mesure
 plutôt qu'inspiration. Un moteur classique est un projet complet, et son plafond

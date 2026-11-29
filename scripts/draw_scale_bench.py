@@ -6,7 +6,7 @@ Motivation (DEVELOPMENT.md, the Kieseritzky-Jaenisch endgame): a lone bishop
 (and even a bishop vs two pawns) is scored as a clean pawn up, so a dead-drawn
 position looks winning.  The engine has a drawish-endgame scale factor
 (`Scale_Factor` in bbchess-eval.adb) that can damp those scores, but its
-no-pawn branch is off by default (`P_SCALE_NOPAWN 0`).
+no-pawn branch is enabled by default (`P_SCALE_NOPAWN 1`).
 
 This script measures that on a tablebase-verified position set: it probes each
 FEN with Syzygy and compares the engine's static evaluation (`--eval-fens`)

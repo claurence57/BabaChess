@@ -199,8 +199,8 @@ rank for `Passed_Pawn_Endgame`, versus 0, 5, 8, 12, 16, 22, 30 for
 **King activity** is a special case: `King_End_PST` replaces the middlegame PST.
 The correction `King_End_PST (K_Row, K_File) - PST (King, Color, King_Sq)` pushes
 the king toward the centre in the endgame; carried only by `End_Game`, it fades
-as the phase rises. **King safety** is conversely an opening term: it is only
-added if `Phase >= King_Safety_Min_Phase` (20).
+as the phase rises. **King safety** is conversely an opening term: `P_KS_LO` and
+`P_KS_HI` (20/20 by default) control its hard threshold or linear phase ramp.
 
 ### 6.3 Scaling diagram
 

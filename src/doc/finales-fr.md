@@ -203,7 +203,8 @@ L'**activité du roi** est un cas à part : `King_End_PST` remplace le PST de
 milieu. La correction `King_End_PST (K_Row, K_File) - PST (King, Color, King_Sq)`
 pousse le roi au centre en finale ; portée uniquement par `End_Game`, elle
 s'éteint quand la phase monte. La **sécurité du roi** est à l'inverse un terme
-d'ouverture : elle n'est ajoutée que si `Phase >= King_Safety_Min_Phase` (20).
+d'ouverture : `P_KS_LO` et `P_KS_HI` (20/20 par défaut) définissent son seuil
+strict ou sa rampe linéaire de phase.
 
 ### 6.3 Diagramme du scaling
 

@@ -39,7 +39,7 @@ parle **UCI**.
 - Livre d'ouvertures **Polyglot** et tables de finales **Syzygy** (via une sonde
   Fathom intégrée).
 - Gestion du temps souple/stricte avec prise en charge de `movestogo`.
-- Suite d'autotests intégrale (251 vérifications, 258 avec assertions) ; le
+- Suite d'autotests intégrale (289 vérifications, 299 avec assertions) ; le
   compteur réussite/échec produit un code de sortie non nul en cas d'échec :
   perft 1-5, Zobrist, coups empaquetés,
   validation FEN, recherche, répétition, SEE, clés Polyglot, durcissement du
@@ -78,7 +78,7 @@ l'historique d'optimisation CPU.
 ## Tests
 
 ```bash
-./bin/babachess --selftest    # 251 checks (258 with assertions): perft, Zobrist,
+./bin/babachess --selftest    # 289 checks (299 with assertions): perft, Zobrist,
                               # SEE, Polyglot (+ book hardening, protocol)
 ./bin/babachess --bench 9     # 8 fixed positions at depth 9 -> nodes/time/knps
 ```
@@ -100,8 +100,8 @@ x86-64, PEXT logiciel, ~25 % plus lent). Choisir **une** :
 | AMD Zen 1 / Zen 2 (PEXT microcodé) | essayez les deux ; `portable` est souvent plus rapide |
 
 Vérifiez l'intégrité par rapport au fichier `SHA256SUMS` publié. Chaque archive
-contient le binaire, `LICENSE`, `NOTICE.md`, `src/fathom/LICENSE`, `README-fr.md`,
-`RELEASE_NOTES_<version>.md` et le livre intégré à `books/book.bin`.
+contient le binaire, `LICENSE`, `NOTICE.md`, `src/fathom/LICENSE`, `README.md`,
+`README-fr.md`, `RELEASE_NOTES_<version>.md` et le livre intégré à `books/book.bin`.
 
 > **Remarque.** Les étiquettes historiques `bb-1.0` / `bb-2.0` appartiennent à
 > AdaChess-BB **avant** le fork et ne font pas partie de la numérotation de
@@ -132,7 +132,7 @@ Vérification de bon fonctionnement :
 ```bash
 printf 'uci\nquit\n' | ./babachess    # -> id name BabaChess <version> ... uciok
 ./bin/babachess --version             # -> BabaChess <version>
-./bin/babachess --selftest            # -> 251 checks passed (258 in debug/checked)
+./bin/babachess --selftest            # -> 289 checks passed (299 in debug/checked)
 ```
 
 ## Utilisation du moteur

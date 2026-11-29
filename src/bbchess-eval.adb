@@ -517,17 +517,17 @@ package body BBChess.Eval is
          then (Opening => Bishop_Pair_Opening, End_Game => Bishop_Pair_Endgame)
          else (Opening => 0, End_Game => 0));
 
-      --  Mobility, plus the terms that share the piece attack sets: the
-      --  weighted attackers of the enemy king (out parameters, consumed by
-      --  King_Safety), the minor-piece threat on an enemy major, and the
-      --  rook open/semi-open file and 7th-rank bonuses.
+      --  Pure mobility, with the attack sets also feeding king danger. The
+      --  rook open/semi-open file and 7th-rank bonuses, and minor-on-major
+      --  threats, share those sets but have separate outputs for Breakdown.
       --
       --  Split into one inlined body per kind so that Piece_Attacks and the
-      --  (loop-invariant) weights see a literal Kind and constant-fold; the
-      --  emitted move scores and the accumulation order are unchanged.
+      --  (loop-invariant) weights see a literal Kind and constant-fold.
       function Mobility_Term (Near_Danger : out Score_Type;
                               Far_Danger  : out Score_Type;
                               Attackers   : out Natural;
+                              Rook_Terms  : out Tapered_Score_Type;
+                              Minor_Terms : out Tapered_Score_Type;
                               Collect_Danger : in Boolean)
         return Tapered_Score_Type
       is
@@ -581,7 +581,7 @@ package body BBChess.Eval is
                               Sq2 : constant Square_Type := Lowest_Bit (Hit);
                               Pc  : constant Piece_Type := Piece_On (Position, Sq2);
                            begin
-                              Acc := Acc +
+                              Minor_Terms := Minor_Terms +
                                 Both (Threat_Minor
                                       * Piece_Value
                                           (BBChess.Pieces.Kind (Pc)) / 100);
@@ -599,11 +599,11 @@ package body BBChess.Eval is
                         -- pawn) file: the rook is activated.
                         if (Own_Pawns and Fm) = 0 then
                            if (Enemy_Pawns and Fm) = 0 then
-                              Acc := Acc +
+                              Rook_Terms := Rook_Terms +
                                 (Opening => Rook_Open_File_Opening,
                                  End_Game => Rook_Open_File_Endgame);
                            else
-                              Acc := Acc +
+                              Rook_Terms := Rook_Terms +
                                 (Opening => Rook_Semi_Open_Opening,
                                  End_Game => Rook_Semi_Open_Endgame);
                            end if;
@@ -611,11 +611,11 @@ package body BBChess.Eval is
                      end;
 
                      if Own_Row (Color, Sq) = 6 then
-                        Acc := Acc +
+                        Rook_Terms := Rook_Terms +
                           (Opening => Rook_On_7th_Opening,
                            End_Game => Rook_On_7th_Endgame);
                         if Own_Row (Enemy, Enemy_King) <= 1 then
-                           Acc := Acc + Both (Rook_On_7th_King);
+                           Rook_Terms := Rook_Terms + Both (Rook_On_7th_King);
                         end if;
                      end if;
                   end if;
@@ -632,6 +632,8 @@ package body BBChess.Eval is
          Near_Danger := 0;
          Far_Danger  := 0;
          Attackers := 0;
+         Rook_Terms := (Opening => 0, End_Game => 0);
+         Minor_Terms := (Opening => 0, End_Game => 0);
          if Collect_Danger then
             Mobility_Of_With_Danger
               (Knight, Mobility_N, Mobility_N_Eg, King_Attack_Knight);
@@ -810,8 +812,8 @@ package body BBChess.Eval is
          return Acc;
       end Pawn_Structure_Term;
 
-      --  Threats: pawns attacking enemy pieces, and minor pieces attacking
-      --  enemy rooks/queens. Computed per color and mirrored, so symmetric.
+      --  Threats: pawns attacking enemy pieces. Minor-on-major threats share
+      --  the mobility attack sets and are accumulated separately above.
       --  The pawn attack set is the union of the attack squares of all the
       --  side's pawns: one bulk pair of shifts instead of a per-pawn loop.
       function Pawn_Threats_Term return Tapered_Score_Type is
@@ -851,6 +853,8 @@ package body BBChess.Eval is
       declare
          T_Bishop   : constant Tapered_Score_Type := Bishop_Pair_Term;
          T_Mobility : Tapered_Score_Type;
+         T_Rook_Activity : Tapered_Score_Type;
+         T_Minor_Threats : Tapered_Score_Type;
          T_Rooks    : constant Tapered_Score_Type := Connected_Rooks_Term;
          T_Pawns    : constant Tapered_Score_Type := Pawn_Structure_Term;
          T_Threats  : constant Tapered_Score_Type := Pawn_Threats_Term;
@@ -858,8 +862,11 @@ package body BBChess.Eval is
       begin
          Result := Result + T_Bishop;
          T_Mobility := Mobility_Term (Near_Danger, Far_Danger, Attackers,
+                                     T_Rook_Activity, T_Minor_Threats,
                                      Collect_Danger);
          Result := Result + T_Mobility;
+         Result := Result + T_Rook_Activity;
+         Result := Result + T_Minor_Threats;
          Result := Result + T_Rooks;
          Result := Result + T_Pawns;
          Result := Result + T_Threats;
@@ -868,6 +875,8 @@ package body BBChess.Eval is
          if Trace /= null then
             Trace (Color, Bishop_Pair)     := T_Bishop;
             Trace (Color, Mobility)        := T_Mobility;
+            Trace (Color, Rook_Activity)   := T_Rook_Activity;
+            Trace (Color, Minor_Threats)   := T_Minor_Threats;
             Trace (Color, Connected_Rooks) := T_Rooks;
             Trace (Color, Pawn_Structure)  := T_Pawns;
             Trace (Color, Pawn_Threats)    := T_Threats;
@@ -915,10 +924,12 @@ package body BBChess.Eval is
          NPM_S : constant Score_Type := NPM (Strong);
          NPM_W : constant Score_Type := NPM (Weak);
       begin
-         -- The stronger side has no pawn and at most a minor piece more:
-         -- usually impossible (or very hard) to win.
+         -- The side favoured by Score must also have at least as much
+         -- non-pawn material. A positional lead with NPM_S < NPM_W says
+         -- nothing about whether that side can force a win, so do not scale it.
          if Scale_No_Pawn /= 0
            and then Piece_Board (Position, Make (Strong, Pawn)) = 0
+           and then NPM_S >= NPM_W
            and then NPM_S - NPM_W <= Piece_Value (Bishop)
          then
             if NPM_S < Piece_Value (Rook) then

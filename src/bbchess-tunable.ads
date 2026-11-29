@@ -26,10 +26,10 @@ package BBChess.Tunable is
       with procedure Set_Real (Name : in String; Value : in Float);
    procedure Load_File (File_Name : in String);
    -- Read "Name Value" lines and apply each one through the supplied
-   -- setters. Integer'Value is tried first; on a Constraint_Error the token
-   -- is offered to Set_Real (so "S_LMR_BASE 0.75" reaches the real setter,
-   -- while a fractional token for an integer / unknown name is ignored, as
-   -- it always was). A file that cannot be opened prints the historical
-   -- warning and returns without applying anything.
+   -- setters. Integer'Value is tried first; only a Constraint_Error from that
+   -- conversion offers the token to Set_Real (so "S_LMR_BASE 0.75" reaches the
+   -- real setter). A Constraint_Error from either setter is a rejected value
+   -- and propagates after the file is closed. A file that cannot be opened
+   -- prints the historical warning and returns without applying anything.
 
 end BBChess.Tunable;

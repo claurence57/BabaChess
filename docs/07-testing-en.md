@@ -18,7 +18,8 @@ promotion), never a strength improvement.
 Around perft sits an internal battery: bitboard primitives, Zobrist hashing,
 packed move round-trips, FEN validation, search sanity, repetition and SEE.
 One failure must stop everything. BabaChess runs it with `./bin/babachess
---selftest` (146 checks, non-zero exit on failure), driven by
+--selftest` (289 checks in release/portable, 299 with assertions, non-zero exit
+on failure), driven by
 `BBChess.Self_Tests` (`src/bbchess-self_tests.adb`) and counted by
 `BBChess.Test_Harness`; `scripts/perft_suite.sh` cross-checks perft, and
 `--perft <FEN> <depth>` exposes it manually.
@@ -42,8 +43,9 @@ time and nodes per second. The work is deterministic, so two binaries produce
 exactly comparable numbers, and a count that moves is a fingerprint of a
 changed search tree. The bench is a **non-regression guard**, not a target.
 BabaChess's `Run_Bench` searches eight fixed FENs with `--bench [depth]`
-(default 8); `release` and `portable` share `obj/`, so switch builds with
-`rm -rf obj` before comparing.
+(default 8); all modes share `obj/`, so the Makefile targets clean it on every
+build. With a direct `gprbuild` call, switch modes with `rm -rf obj` before
+comparing.
 
 ## 7.4 Measuring strength: self-play matches
 

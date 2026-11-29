@@ -16,7 +16,7 @@ current era (§48 onward: the solidity/cleanliness/performance work, P0-P7 and
 after) and uses the BabaChess names (`babachess.gpr` / `bin/babachess`); the
 pre-fork history (§1-§47, which still refers to the old `adachess_bb.gpr` /
 `bin_bb/adachess_bb`) is archived in `DEVELOPMENT_HISTORY.md`. `CHANGELOG.md`
-and `CHANGELOG_TECHNIQUE.md` cover the engine. `README-en.md` describes BabaChess;
+and `CHANGELOG_TECHNIQUE.md` cover the engine. `README.md` describes BabaChess;
 `NOTICE.md` records provenance and licensing.
 
 ## Build
@@ -42,8 +42,9 @@ gprbuild -P babachess.gpr -XMode=debug        # -> ./bin/babachess
   distribute).
 - `debug` turns on the Ada assertions and all warnings (`-gnatwa -gnatVa`); it is
   the only mode that carries warnings.
-- `release` and `portable` share `obj/`: after switching, `rm -rf obj`
-  before rebuilding, or `--bench` comparisons are meaningless.
+- All modes share `obj/`. The Makefile cleans it before every build; after a
+  direct `gprbuild` mode switch, run `rm -rf obj` before rebuilding, or stale
+  objects can skip changed checks and make `--bench` comparisons meaningless.
 - The root `Makefile` (RubiChess-style) detects the host CPU and passes
   `-march=x86-64-vN` (or `ARCH=...`) through the `BABA_ARCH_FLAGS` project
   external; it does not use `-march=native` by default (measured slower). See
@@ -52,10 +53,10 @@ gprbuild -P babachess.gpr -XMode=debug        # -> ./bin/babachess
 ## Test & verify (no test framework; CI runs in GitHub Actions)
 
 ```bash
-./bin/babachess --selftest    # 146 checks: perft 1-5, Zobrist, packed moves,
-                                 # FEN validation, search, repetition, SEE,
-                                 # Polyglot key, book hardening, protocol.
-                                 # Pass/fail counter; exit non-zero on failure.
+./bin/babachess --selftest    # 289 checks (299 with assertions): perft 1-5,
+                                 # Zobrist, packed moves, FEN validation, search,
+                                 # repetition, SEE, evaluation, Polyglot and
+                                 # protocol. Pass/fail counter; non-zero on failure.
 ./bin/babachess --bench 9     # 8 fixed positions at depth 9 -> nodes/time/knps
 ```
 
@@ -101,12 +102,11 @@ also `-TN` / `--thread=N`), `--book <file>`, `--syzygy <dir>`, `--dump-params`,
 mode; `--book`/`--syzygy` only to the playing modes (not probed by
 `--selftest`/`--bench`/`--eval-fens`).
 
-The engine speaks **both** XBoard and UCI (protocol selected by the `uci`
-command). The UCI search is **asynchronous** (runs in a task): `isready` answers
-`readyok` during a search, `stop` interrupts it, `quit` stops and exits. `go`
-supports `wtime`/`btime`/`winc`/`binc`/`movetime`/`depth`/`nodes`/`infinite`
-and `ponder` (the `bestmove` is held until `ponderhit` or `stop`).
-The XBoard search path is synchronous.
+The engine speaks **UCI only**; the XBoard layer was removed in 1.6.0 and its
+commands are ignored. The UCI search is **asynchronous** (runs in a task):
+`isready` answers `readyok` during a search, `stop` interrupts it, `quit` stops
+and exits. `go` supports `wtime`/`btime`/`winc`/`binc`/`movetime`/`depth`/`nodes`/
+`infinite` and `ponder` (the `bestmove` is held until `ponderhit` or `stop`).
 
 ## Conventions & gotchas
 

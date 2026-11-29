@@ -44,7 +44,8 @@ stores the position in an array of 64 squares and walks the directions piece by
 piece. The **bitboard** representation describes each set of pieces with a
 64-bit integer, one bit per square, and computes attacks with shifts and masks.
 BabaChess moved from one to the other when it forked AdaChess, and uses 12
-bitboards (one per piece type) plus the colour and total occupancies.
+bitboards (one per piece type), per-colour and total occupancies, grouped with
+the square table in the private `Board_State`.
 
 Above the representation, **move generation** produces the list of legal moves.
 It is the most heavily used brick: the search calls it at every node of the tree.
@@ -67,8 +68,10 @@ standard text protocol. Two of them exist, and both are still in use.
 `usermove`, `level` and `time`, and answers `move` instead of `bestmove`.
 
 A single engine can speak both and choose according to the first command it
-receives. BabaChess works that way: the `uci` command enables UCI mode, `xboard`
-enables XBoard mode, and the whole dispatch lives in `BBChess.Protocol.Process`.
+receives. BabaChess no longer does so: since 1.6.0 it is **UCI only**. The `uci`
+command enables the protocol in `BBChess.Protocol.Process`; XBoard commands,
+including `xboard`, are ignored. A GUI limited to XBoard needs an external UCI
+adapter.
 
 ## 1.4 What makes an engine strong
 
@@ -96,12 +99,12 @@ it out.
 
 ```mermaid
 flowchart LR
-    GUI["Graphical interface\n(Arena, Cute Chess...)"] -->|"commands\nUCI / XBoard"| Proto["Protocol\nBBChess.Protocol"]
+    GUI["Graphical interface\n(Arena, Cute Chess...)"] -->|"commands\nUCI"| Proto["Protocol\nBBChess.Protocol"]
     Proto --> Board["Position\nBBChess.Board"]
     Board --> Movegen["Move generation\nBBChess.Movegen"]
     Movegen --> Search["Search\nBBChess.Search"]
     Search <--> Eval["Evaluation\nBBChess.Eval"]
-    Search <--> TT["Transposition table\nBBChess.Hash"]
+    Search <--> TT["Transposition table\nBBChess.Search.TT"]
     Book["Polyglot book\nBBChess.Polyglot"] -.->|"direct move"| Search
     TB["Syzygy tablebases\nBBChess.Syzygy"] -.->|"endgame probe"| Search
     Search --> Proto
@@ -131,20 +134,19 @@ The path of a move, in UCI mode, comes down to a few steps.
 8. The GUI applies the move and sends the next position back; the loop starts
    again.
 
-In XBoard mode the flow is identical, only the wording changes: `usermove e2e4` plays
-the opponent's move, `go` triggers the search, and the engine answers `move
-e2e4`.
+With an XBoard GUI, an external adapter must translate this flow: BabaChess no
+longer accepts `usermove` directly and no longer answers with `move`.
 
 ## 1.7 BabaChess as the example
 
 BabaChess illustrates each of these points. It is a **bitboard** engine in **Ada
 2012**, built with `gprbuild` from `babachess.gpr` into `bin/babachess`. It
-speaks UCI and XBoard, manages a **Polyglot** book, probes **Syzygy** tablebases
+speaks **UCI only**, manages a **Polyglot** book, probes **Syzygy** tablebases
 (through the C library Fathom) and runs a multi-threaded **Lazy SMP** search.
 
 Its structure follows the general scheme: `BBChess.Protocol` drives the session
 and the commands, `BBChess.Movegen` generates the moves, `BBChess.Search`
-searches, `BBChess.Eval` evaluates, and `BBChess.Hash` holds the transposition
+searches, `BBChess.Eval` evaluates, and `BBChess.Search.TT` holds the transposition
 table. The following chapters take each brick and examine it in that code.
 
 ## See also
@@ -154,6 +156,6 @@ table. The following chapters take each brick and examine it in that code.
 - `src/doc/bitboards-en.md`, `recherche-en.md`, `evaluation-en.md`, `ouvertures-en.md`,
   `finales-en.md`: the components one by one.
 - `src/babachess.adb`: entry point and command-line modes.
-- `src/bbchess-protocol.adb`: command loop and UCI / XBoard dispatch.
+- `src/bbchess-protocol.adb`: command loop and UCI dispatch.
 - Neighbouring chapters: `02-board-and-movegen-en.md`, `03-evaluation-en.md`,
   `04-search-en.md`.

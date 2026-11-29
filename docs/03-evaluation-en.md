@@ -26,9 +26,10 @@ ordinary values: the search can thus tell a mate from a merely winning position.
 
 ## 3.3 Piece values
 
-The classic table is the foundation: pawn 100, knight 320, bishop 330, rook 500,
-queen 900, king 0. The bishop is worth slightly more than the knight, the rook a
-little under five pawns. The king is worth zero because it cannot be captured;
+The classic table is the foundation; BabaChess's tuned defaults are pawn 100,
+knight 320, bishop 330, rook 484, queen 996 and king 0. The bishop is worth
+slightly more than the knight, the rook a little under five pawns. The king is
+worth zero because it cannot be captured;
 its value plays out in safety. These numbers are conventions that automatic
 tuning adjusts.
 
@@ -54,8 +55,8 @@ per rook, 16 per queen, capped at 100): 100 at the start, 0 in a kings-and-pawns
 endgame.
 
 BabaChess carries the `Opening` / `End_Game` pair in a `Tapered_Score_Type` and
-interpolates it with `Blend`: bishop pair from 20 to 45, rook on the 7th from 15
-to 35, passed pawns with a bonus growing with the rank, `King_End_PST` correcting
+interpolates it with `Blend`: bishop pair from 26 to 57, rook on the 7th from 3
+to 25, passed pawns with a bonus growing with the rank, `King_End_PST` correcting
 the king in the endgame.
 
 ## 3.6 The positional terms
@@ -96,7 +97,7 @@ King safety locates the attackers around the king and the weaknesses of its
 shelter: pawn shield, open files, enemy advance (pawn storm). The danger is
 **non-linear**, a coordinated attack weighing more than the sum of the pieces. It
 is the most delicate term: BabaChess limits it to the opening and middlegame
-(`Phase >= King_Safety_Min_Phase`) and keeps it frozen.
+(`P_KS_Lo` / `P_KS_Hi`) and keeps it frozen.
 
 ## 3.7 Drawishness scaling
 
@@ -104,8 +105,10 @@ A position winning on paper can be drawn in practice: a piece up with no pawn, o
 opposite-coloured bishops. Keeping the whole material bonus there pushes the
 search to fight for a gain that does not exist. **Drawishness scaling** then
 multiplies the score by a factor below one. BabaChess computes a `Scale_Factor`
-out of 64: with no pawn and at most one minor piece ahead, 0, 4 or 14; only
-opposite-coloured bishops, `Scale_OCB`.
+out of 64: the favoured side has no pawn, has at least as much non-pawn material
+as its opponent and is at most one minor piece ahead. Depending on the remaining
+material, the factor is 0, 4 or 14. The former `Scale_OCB` branch was measured
+without gain and removed in §107.
 
 ## 3.8 Evaluation symmetry
 

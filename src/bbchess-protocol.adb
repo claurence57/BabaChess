@@ -502,7 +502,9 @@ package body BBChess.Protocol is
             & Img (Game_Phase (Pos)) & "/100)");
       Row ("material + PST", Terms (Material_Term));
       Row ("bishop pair", Terms (Bishop_Pair));
-      Row ("mobility & threats", Terms (Mobility));
+      Row ("mobility", Terms (Mobility));
+      Row ("rook activity", Terms (Rook_Activity));
+      Row ("minor threats", Terms (Minor_Threats));
       Row ("connected rooks", Terms (Connected_Rooks));
       Row ("pawn structure", Terms (Pawn_Structure));
       Row ("pawn threats", Terms (Pawn_Threats));

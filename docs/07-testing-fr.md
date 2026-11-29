@@ -19,8 +19,9 @@ une amélioration de force.
 Autour du perft se trouve une batterie interne : primitives bitboard, hachage
 Zobrist, allers-retours de coups empaquetés, validation FEN, cohérence de la
 recherche, répétition et SEE. Un seul échec doit tout arrêter. BabaChess la lance
-avec `./bin/babachess --selftest` (146 vérifications, code de sortie non nul en
-cas d'échec), pilotée par `BBChess.Self_Tests` (`src/bbchess-self_tests.adb`) et
+avec `./bin/babachess --selftest` (289 vérifications en release/portable, 299
+avec assertions, code de sortie non nul en cas d'échec), pilotée par
+`BBChess.Self_Tests` (`src/bbchess-self_tests.adb`) et
 comptée par `BBChess.Test_Harness` ; `scripts/perft_suite.sh` compare le perft, et
 `--perft <FEN> <profondeur>` l'expose en usage manuel.
 
@@ -43,8 +44,9 @@ réinitialisée, rapportant nœuds, temps et nœuds par seconde. Le travail est
 déterministe, donc deux binaires produisent des nombres exactement comparables,
 et un compte qui bouge est une empreinte d'arbre de recherche modifié. Le banc est
 un **garde de non-régression**, pas une cible. `Run_Bench` de BabaChess cherche
-huit FEN fixes avec `--bench [profondeur]` (défaut 8) ; `release` et `portable`
-partagent `obj/`, donc changez de build avec `rm -rf obj` avant de comparer.
+huit FEN fixes avec `--bench [profondeur]` (défaut 8) ; tous les modes
+partagent `obj/`, donc les cibles du Makefile le nettoient à chaque build. Pour
+un appel direct à `gprbuild`, changez de mode avec `rm -rf obj` avant de comparer.
 
 ## 7.4 Mesurer la force : les parties en auto-jeu
 

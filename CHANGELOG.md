@@ -6,7 +6,7 @@
 > `bin_bb/adachess_bb`). In BabaChess the sources now live in `src/` and the
 > engine builds as `babachess.gpr` → `bin/babachess`; see `NOTICE.md`.
 
-## Unreleased — invariants et encapsulation du plateau
+## Unreleased — plateau et évaluation statique
 
 - **Quatre vues cohérentes encapsulées.** `Pieces`, `All_Occ`, `Color_Occ` et
   `Squares` sont réunies dans un `Board_State` privé. Les lectures utilisent des
@@ -22,9 +22,29 @@
 - **En passant borné.** `En_Passant_Type` est un entier distinct limité à
   `-1 .. 63`, avec `Ep_None` inchangé ; les conversions sont explicites aux
   frontières FEN, Zobrist, Syzygy et null-move.
-- **Non-régression.** `--selftest` : 251 en release/portable, 258 en
+- **Diagnostic d'évaluation fidèle.** La mobilité, l'activité des tours
+  (7ᵉ rangée, colonnes) et les menaces de pièces mineures sont trois catégories
+  distinctes dans `Breakdown` et dans la commande UCI `eval`. Elles réutilisent
+  les mêmes attaques ; la séparation ne change pas le score.
+- **`Scale_Factor` corrigé.** Le camp favorisé doit avoir au moins autant de
+  matériel non-pion que l'adversaire avant d'appliquer la règle « sans pion et
+  au plus une mineure d'avance ». Un avantage purement positionnel avec moins de
+  matériel n'est plus atténué par cette heuristique.
+- **Rois et paramètres contrôlés.** `Static`, `Evaluate` et `Breakdown` exigent
+  un roi de chaque couleur. Les poids et entrées de tables sont bornés à
+  ±10 000, les valeurs matérielles à 0..10 000, les interrupteurs à 0..1 et les
+  phases/pourcentages à 0..100. Une erreur de valeur connue est propagée avant
+  mutation, sans être confondue avec une erreur de syntaxe du loader.
+- **Tests d'évaluation renforcés.** Couvrent les catégories du diagnostic, les
+  trois cas de matériel non-pion de `Scale_Factor`, le miroir et le tempo, les
+  bornes et erreurs de paramètres, puis le matériel/PST après coups, captures,
+  promotions et annulations. Les sorties extrêmes ±10 000 ne débordent pas sur
+  le corpus de contrôle.
+- **Non-régression.** `--selftest` : 289 en release/portable, 299 en
   debug/checked (violations de contrat incluses) ; perft CPW 30/30 ; symétrie
   0/3000 ; benches inchangés à **467 051 / 1 809 934 / 4 767 382** nœuds.
+  Dix paires A/B à profondeur 12 donnent +0,05 % de temps en médiane : aucun
+  effet de vitesse n'est établi dans le bruit.
 
 ## 1.6.0 (2026-11-27)
 
