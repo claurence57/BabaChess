@@ -11,6 +11,8 @@ with Interfaces;
 
 package BBChess.Text is
 
+   pragma Preelaborate;
+
    --  Single source of truth for the engine version. It feeds the UCI
    --  "id name" line, the "--version" command-line option and the startup
    --  banner, so a release only changes this line.
