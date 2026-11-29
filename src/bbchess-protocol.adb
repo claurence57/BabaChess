@@ -265,10 +265,7 @@ package body BBChess.Protocol is
          Is_Busy := B;
       end Set_Busy;
 
-      function Busy return Boolean is
-      begin
-         return Is_Busy;
-      end Busy;
+      function Busy return Boolean is (Is_Busy);
    end UCI_Status;
 
    UCI_Busy : UCI_Status;
@@ -295,10 +292,7 @@ package body BBChess.Protocol is
          H := False;
       end Clear;
 
-      function Hitting return Boolean is
-      begin
-         return H;
-      end Hitting;
+      function Hitting return Boolean is (H);
    end Ponder_State;
 
    Ponder_Hit : Ponder_State;
@@ -782,33 +776,18 @@ package body BBChess.Protocol is
       BBChess.Syzygy.Set_Fifty_Move_Rule (True);
    end Reset;
 
-   function Exit_Requested return Boolean is
-   begin
-      return Quit;
-   end Exit_Requested;
+   function Exit_Requested return Boolean is (Quit);
 
    ----------------------------
    --  Observability (tests) --
    ----------------------------
 
-   function Position_Of return Position_Type is
-   begin
-      return Pos;
-   end Position_Of;
+   function Position_Of return Position_Type is (Pos);
 
-   function Key_Of return Bitboard is
-   begin
-      return Hash_Key (Pos);
-   end Key_Of;
+   function Key_Of return Bitboard is (Hash_Key (Pos));
 
-   function Is_UCI return Boolean is
-   begin
-      return UCI_Mode;
-   end Is_UCI;
+   function Is_UCI return Boolean is (UCI_Mode);
 
-   function Busy return Boolean is
-   begin
-      return UCI_Busy.Busy;
-   end Busy;
+   function Busy return Boolean is (UCI_Busy.Busy);
 
 end BBChess.Protocol;

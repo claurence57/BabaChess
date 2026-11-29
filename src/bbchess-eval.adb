@@ -507,8 +507,8 @@ package body BBChess.Eval is
       --  ------------------------------------------------------------------
       --  Positional terms. Each one is a named, self-contained function so
       --  the evaluation can be read, reasoned about and tuned term by term;
-      --  summing them reproduces exactly the previous arithmetic (integer
-      --  addition is exact at these magnitudes, so the order is irrelevant).
+      --  summing them is exact (integer addition, no rounding at these
+      --  magnitudes), so the order does not matter.
       --  ------------------------------------------------------------------
 
       --  Bishop pair: two bishops on one side gain a bonus.
@@ -980,7 +980,7 @@ package body BBChess.Eval is
          -- the per-color tapered scores *before* the single Blend below:
          -- splitting the division would change the truncation of negative
          -- intermediate sums. Each term is flat (equal opening / endgame
-         -- values), so folding Both(KS) here is the previous arithmetic.
+         -- values), so folding Both(KS) here is exact.
          --
          -- Above KS_Phase_Hi (or above Lo with the historical hard gate,
          -- Hi <= Lo) the term is full; between Lo and Hi it is scaled
@@ -1058,10 +1058,7 @@ package body BBChess.Eval is
       Tables.Dump_Params;
    end Dump_Params;
 
-   function Static (Position : in Position_Type) return Score_Type is
-   begin
-      return Static_Core (Position, null);
-   end Static;
+   function Static (Position : in Position_Type) return Score_Type is (Static_Core (Position, null));
 
    function Breakdown (Position : in Position_Type;
                        Terms    : out Eval_Breakdown) return Score_Type

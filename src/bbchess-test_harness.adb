@@ -25,14 +25,8 @@ package body BBChess.Test_Harness is
       end if;
    end Check;
 
-   function Passed return Natural is
-   begin
-      return Pass_Count;
-   end Passed;
+   function Passed return Natural is (Pass_Count);
 
-   function Failed return Natural is
-   begin
-      return Fail_Count;
-   end Failed;
+   function Failed return Natural is (Fail_Count);
 
 end BBChess.Test_Harness;

@@ -29,15 +29,19 @@ package BBChess.Movegen is
    --  is safe because no element is read before it is written.
    pragma Suppress_Initialization (Move_List);
 
+   --  The postcondition every generator shares: the prefix 1 .. Count holds
+   --  moves whose squares are valid. Written once so the four generators
+   --  cannot drift apart.
+   function Squares_Valid (Moves : Move_List; Count : Natural) return Boolean
+     is (Count <= Moves'Length
+         and then (for all I in 1 .. Count =>
+                      Moves (I).From'Valid and then Moves (I).To'Valid));
+
    procedure Generate_Legal_Moves
      (Position : in Position_Type;
       Moves    : out Move_List;
       Count    : out Natural)
-     with Post => Count <= Moves'Length
-                  and then
-                    (for all I in 1 .. Count =>
-                       Moves (I).From'Valid
-                       and then Moves (I).To'Valid);
+     with Post => Squares_Valid (Moves, Count);
    -- Fill Moves (1..Count) with every legal move of the side to move.
    -- The squares of each move are in 0..63 by their own type; stating it
    -- here documents the generator's output domain (the exhaustive "every
@@ -49,11 +53,7 @@ package BBChess.Movegen is
       Moves    : out Move_List;
       Count    : out Natural;
       In_Check : out Boolean)
-     with Post => Count <= Moves'Length
-                  and then
-                    (for all I in 1 .. Count =>
-                       Moves (I).From'Valid
-                       and then Moves (I).To'Valid);
+     with Post => Squares_Valid (Moves, Count);
    -- Same, also reporting whether the side to move is in check (computed
    -- anyway by the generator, so this avoids a second check test).
 
@@ -61,11 +61,7 @@ package BBChess.Movegen is
      (Position : in Position_Type;
       Moves    : out Move_List;
       Count    : out Natural)
-     with Post => Count <= Moves'Length
-                  and then
-                    (for all I in 1 .. Count =>
-                       Moves (I).From'Valid
-                       and then Moves (I).To'Valid);
+     with Post => Squares_Valid (Moves, Count);
    -- Fill Moves with the legal tactical moves only (captures, en passant,
    -- promotions). Cheaper than the full generator: used by quiescence.
 
@@ -74,11 +70,7 @@ package BBChess.Movegen is
       Moves    : out Move_List;
       Count    : out Natural;
       Not_In_Check : in Boolean)
-     with Post => Count <= Moves'Length
-                  and then
-                    (for all I in 1 .. Count =>
-                       Moves (I).From'Valid
-                       and then Moves (I).To'Valid);
+     with Post => Squares_Valid (Moves, Count);
    -- Same, but the caller asserts the side to move is not in check, so the
    -- generator skips the check-detection lookup. Callers must have actually
    -- established it (an incorrect guess would generate illegal evasions).
@@ -121,5 +113,6 @@ package BBChess.Movegen is
    pragma Inline (King_In_Check);
    pragma Inline (Is_Attacked);
    pragma Inline (Pin_Mask);
+   pragma Inline (Squares_Valid);
 
 end BBChess.Movegen;

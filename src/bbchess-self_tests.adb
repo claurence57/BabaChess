@@ -2,7 +2,7 @@
 --  BabaChess : self tests (body)
 --
 --  Split by domain (perft, Zobrist, FEN, SEE, Polyglot, search, ...) so a
---  failure in one area no longer masks every later check. Each check is
+--  failure in one area does not mask every later check. Each check is
 --  recorded by BBChess.Test_Harness; Run reports the final tally and sets a
 --  non-zero exit status when at least one check failed.
 --
@@ -650,11 +650,10 @@ package body BBChess.Self_Tests is
    --  Strict six-field parsing --
    -------------------------------
 
-   --  The board field was already strict; the other fields used to be best
-   --  effort: any side token meant White, unknown castling characters and
-   --  malformed counters were silently dropped or reset to the defaults.
-   --  Every malformed field must now be rejected with a message naming it,
-   --  and a valid six-field FEN must survive the round trip.
+   --  The parser must reject every malformed field with a message naming it,
+   --  and never silently drop or default one (any side token meaning White,
+   --  unknown castling characters, malformed counters are all errors). A
+   --  valid six-field FEN must survive the round trip.
    procedure Test_Fen_Strict is
       P : Position_Type;
 
@@ -1103,10 +1102,9 @@ package body BBChess.Self_Tests is
       Saved : constant Param_Array := Params;
 
       --  Scratch file for Load_Params: "$TMPDIR" when it is set, otherwise
-      --  the current directory. The path used to be
-      --  "obj/eval-invalid.params", which tied the test to the gprbuild
-      --  object directory, so --selftest failed from any other working
-      --  directory (a cross build, the CI job, a shell opened in /tmp).
+      --  the current directory. The test must not depend on a build
+      --  directory: it runs from the CI, from a cross build and from any
+      --  shell, so no "obj/" path.
       function Scratch_File return String is
          use Ada.Environment_Variables;
          Name : constant String := "babachess-eval-invalid.params";

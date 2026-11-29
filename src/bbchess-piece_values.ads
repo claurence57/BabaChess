@@ -1,8 +1,8 @@
 --
 --  AdaChess-BB : piece values
 --
---  Two distinct value tables, formerly duplicated (and subtly different)
---  inside BBChess.Search and BBChess.See:
+--  Two distinct value tables, deliberately separate because their purposes
+--  differ:
 --
 --    * Ordering_Value : move ordering / MVV-LVA / quiescence victim values.
 --      The king is 0 because it never takes part in a material comparison.

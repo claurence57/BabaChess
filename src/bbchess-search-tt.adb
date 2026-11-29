@@ -19,10 +19,10 @@
 --  by construction; if they come from two different Stores, verification
 --  forces Data_written(Key_Xor) = Data_read, i.e. the reader accepts exactly
 --  the payload that the store publishing Key_Xor intended. A torn pair is
---  rejected, and the ABA window of the old "key written last" scheme (key
---  test and payload copy straddling a replacement) cannot reopen. See
---  DEVELOPMENT.md section 112 for the porting argument and section 61 for
---  the original x86 reasoning.
+--  rejected, so a key test and a payload copy cannot straddle a
+--  replacement: the self-verifying pair closes the ABA window a
+--  key-written-last layout would leave open. See DEVELOPMENT.md section 112
+--  for the porting argument and section 61 for the original x86 reasoning.
 --
 
 with Ada.Unchecked_Deallocation;
@@ -40,7 +40,7 @@ package body BBChess.Search.TT is
    --  the two words come from different Stores, that equation forces Data to
    --  be the payload of the store that published Key_Xor, so a foreign
    --  payload can never be used even on a weak memory model. This closes the
-   --  ABA window of the previous "key written last" scheme, where a slot
+   --  ABA window a key-written-last layout would leave, where a slot
    --  replaced between the key test and the copy could pair the new key with
    --  a stale payload.
    type TT_Entry is
@@ -133,9 +133,9 @@ package body BBChess.Search.TT is
    function Data_Depth (D : Bitboard) return Natural is
      (Natural ((D / (2 ** Data_Depth_Shift)) mod 256));
 
-   --  Signed depth: -1 for an empty slot (the old TT_Depth_Type marker),
-   --  otherwise 0 .. 254. Keeps the replacement / acceptance policy
-   --  identical to the previous 16-bit depth field.
+   --  Signed depth: -1 for an empty slot, otherwise 0 .. 254. The -1 marker
+   --  makes an empty slot sort below every real depth, which is all the
+   --  replacement and acceptance policy needs.
    function Data_Depth_Signed (D : Bitboard) return Integer is
       X : constant Natural := Data_Depth (D);
    begin

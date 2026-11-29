@@ -135,10 +135,7 @@ package body BBChess.Syzygy is
       return Integer (W);
    end Probe_WDL;
 
-   function Has_DTZ return Boolean is
-   begin
-      return Loaded and then C_Has_DTZ /= 0;
-   end Has_DTZ;
+   function Has_DTZ return Boolean is (Loaded and then C_Has_DTZ /= 0);
 
    --  Fathom's TB_RESULT packing (see src/fathom/tbprobe.h). Square indices
    --  use 8*rank + file, i.e. a1 = 0, exactly like BabaChess, so From/To map

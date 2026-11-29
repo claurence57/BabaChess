@@ -166,8 +166,8 @@ package body BBChess.Protocol.UCI is
    begin
       --  UCI option names may contain spaces ("Move Overhead", "Clear Hash"),
       --  so the name is every word between "name" and the "value" keyword --
-      --  not just the third token, which is what used to be parsed and made
-      --  any multi-word option unreachable through setoption.
+      --  not a fixed token index, which would make any multi-word option
+      --  unreachable through setoption.
       while I <= N loop
          declare
             T : constant String := To_Lower (Token (Parameter, I));

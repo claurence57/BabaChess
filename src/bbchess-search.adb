@@ -431,10 +431,7 @@ package body BBChess.Search is
          Count := Count + 1;
       end Add;
 
-      function Value return Natural is
-      begin
-         return Count;
-      end Value;
+      function Value return Natural is (Count);
    end TB_Hits;
 
    -- External stop request (UCI "stop"/"quit"). Kept separate from
@@ -469,10 +466,7 @@ package body BBChess.Search is
          Count := Count + N;
       end Add;
 
-      function Value return Node_Count_Type is
-      begin
-         return Count;
-      end Value;
+      function Value return Node_Count_Type is (Count);
    end SMP_Counter;
 
    procedure Set_Game_History (Keys  : in Game_Key_Array;
@@ -636,7 +630,8 @@ package body BBChess.Search is
          return Pawn;
       end if;
       --  A non-capturing promotion has no victim; the quiescence MVV pass
-      --  nevertheless asks for one, and historically used a pawn.
+      --  nevertheless asks for one, so a pawn is returned as the stand-in
+      --  victim value.
       if Move.Flag = Promotion
         and then (Occupancy (Position) and Bit (Move.To)) = 0
       then
@@ -1333,10 +1328,7 @@ package body BBChess.Search is
 
    Accum_Nodes : Node_Count_Type := 0;
 
-   function Nodes_Searched return Node_Count_Type is
-   begin
-      return Accum_Nodes;
-   end Nodes_Searched;
+   function Nodes_Searched return Node_Count_Type is (Accum_Nodes);
 
    procedure Reset_Nodes is
    begin

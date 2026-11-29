@@ -191,15 +191,9 @@ package body BBChess.Attacks is
    -- Accessors --
    ----------------
 
-   function Knight_Attacks (Square : in Square_Type) return Bitboard is
-   begin
-      return Knight_Table (Square);
-   end Knight_Attacks;
+   function Knight_Attacks (Square : in Square_Type) return Bitboard is (Knight_Table (Square));
 
-   function King_Attacks (Square : in Square_Type) return Bitboard is
-   begin
-      return King_Table (Square);
-   end King_Attacks;
+   function King_Attacks (Square : in Square_Type) return Bitboard is (King_Table (Square));
 
    function Pawn_Attacks (Color : in Color_Type; Square : in Square_Type)
      return Bitboard is
@@ -207,35 +201,17 @@ package body BBChess.Attacks is
       return Pawn_Table (Color, Square);
    end Pawn_Attacks;
 
-   function Between (A, B : in Square_Type) return Bitboard is
-   begin
-      return Between_Table (A, B);
-   end Between;
+   function Between (A, B : in Square_Type) return Bitboard is (Between_Table (A, B));
 
-   function Line (A, B : in Square_Type) return Bitboard is
-   begin
-      return Line_Table (A, B);
-   end Line;
+   function Line (A, B : in Square_Type) return Bitboard is (Line_Table (A, B));
 
-   function Rook_Ray (Square : in Square_Type) return Bitboard is
-   begin
-      return Rook_Ray_Table (Square);
-   end Rook_Ray;
+   function Rook_Ray (Square : in Square_Type) return Bitboard is (Rook_Ray_Table (Square));
 
-   function Bishop_Ray (Square : in Square_Type) return Bitboard is
-   begin
-      return Bishop_Ray_Table (Square);
-   end Bishop_Ray;
+   function Bishop_Ray (Square : in Square_Type) return Bitboard is (Bishop_Ray_Table (Square));
 
-   function File_A_BB return Bitboard is
-   begin
-      return File_A_Table;
-   end File_A_BB;
+   function File_A_BB return Bitboard is (File_A_Table);
 
-   function File_H_BB return Bitboard is
-   begin
-      return File_H_Table;
-   end File_H_BB;
+   function File_H_BB return Bitboard is (File_H_Table);
 
 begin
    -- Sliding tables (no search: PEXT indexes the subsets directly).
