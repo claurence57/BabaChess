@@ -1,5 +1,9 @@
 # BabaChess
 
+> **Ligne de développement 2.x** (branche `babachess-2.x`) : ce README et le
+> [guide](docs/README-fr.md) décrivent la 2.x. La ligne 1.x est figée sur `main`,
+> marquée par le tag `v1.x-final`.
+
 [![CI](https://github.com/claurence57/BabaChess/actions/workflows/ci.yml/badge.svg)](https://github.com/claurence57/BabaChess/actions/workflows/ci.yml)
 
 **English: [README.md](README.md).** Guide bilingue *Construire un moteur d'échecs* : [docs/README-fr.md](docs/README-fr.md).

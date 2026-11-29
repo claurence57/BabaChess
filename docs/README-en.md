@@ -1,5 +1,11 @@
 # How to build a chess engine — guide
 
+> **BabaChess 2.x documentation.** This guide describes the active development
+> line (branch `babachess-2.x`, ARM64 support included). The 1.x line is frozen
+> on `main`, marked by the `v1.x-final` tag: its documentation is the one at
+> that commit, preserved in the Git history. The chapters below may therefore
+> diverge from 1.x — deliberately, since they describe the 2.x engine.
+
 This guide explains, in a **general and pedagogical** way, how a chess engine is
 developed: the concepts, the components and the trade-offs. It uses
 **BabaChess** (a bitboard engine in Ada 2012) as a concrete example, with

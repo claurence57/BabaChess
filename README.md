@@ -1,5 +1,8 @@
 # BabaChess
 
+> **Development line 2.x** (branch `babachess-2.x`): this README and the [guide](docs/README-en.md)
+> describe 2.x. The frozen 1.x line is on `main`, tagged `v1.x-final`.
+
 [![CI](https://github.com/claurence57/BabaChess/actions/workflows/ci.yml/badge.svg)](https://github.com/claurence57/BabaChess/actions/workflows/ci.yml)
 
 **Français : [README-fr.md](README-fr.md).** General bilingual guide *How to build a chess engine*: [docs/README-en.md](docs/README-en.md).

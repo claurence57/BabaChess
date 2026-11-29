@@ -6,6 +6,39 @@
 > `bin_bb/adachess_bb`). In BabaChess the sources now live in `src/` and the
 > engine builds as `babachess.gpr` → `bin/babachess`; see `NOTICE.md`.
 
+## Unreleased — nettoyage des sources et contrats Ada 2012
+
+- **Commentaires : l'archéologie sort du code.** Les commentaires qui
+  racontaient l'état antérieur (« previous arithmetic », « used to be parsed »,
+  « the old scheme ») sont réécrits en énoncé du mécanisme ou de la garantie ;
+  l'historique concerné reste dans `DEVELOPMENT.md`. Les mentions légitimes de
+  « previous » (le coup du pli précédent, le livre déjà chargé) sont conservées.
+- **Trente fonctions d'expression.** Les fonctions dont le corps se réduisait à
+  `begin return X; end;` passent en `is (X);` (attaque, board, hash, protocole,
+  recherche, tables de test). Même code généré ; `-gnatwe` propre sur `obj/`
+  nettoyé.
+- **Contrat unifié des générateurs.** Les quatre postconditions identiques de
+  `BBChess.Movegen` deviennent une seule fonction d'expression `Squares_Valid`,
+  donc un seul endroit à corriger quand le domaine évolue.
+- **Contrats de `Make_Move` / `Unmake_Move`.** `Make_Move` gagne un
+  `Contract_Cases` par drapeau (promotion, double poussée, roques) et des
+  postconditions d'horloge (règle des 50 coups, compteur de coups) ;
+  `Unmake_Move` vérifie que la clé, le matériel et les horloges restaurés
+  égalent exactement ceux consignés dans `Undo` — c'est-à-dire que la mise à
+  jour incrémentale s'annule exactement. Coût : quelques chargements en
+  debug/checked, rien en release ; `--bench` inchangé.
+- **Piège GNAT découvert : les `Contract_Cases` sont évalués après le corps.**
+  Un contrôle de case qui lit un paramètre `in out` voit l'état *modifié* par
+  la procédure (diagnostic mené par adresse mémoire identique et valeur
+  changée). Le contrôle de la cible en passant, qui lit `Position`, est donc
+  resté dans le `Pre`, et les cases ne lisent que le paramètre `in` `Move`.
+  À retenir pour tout contrat futur : `Pre` pour l'état d'entrée, cases pour
+  les obligations portant sur des paramètres `in`.
+- **Rupture 2.x dans la documentation.** Le README et le guide portent un
+  bandeau « 2.x » et renvoient à la ligne 1.x figée sur `main` ; le tag
+  `v1.x-final` marque le commit gelé, ce qui conserve l'historique 1.x sans
+  branche séparée.
+
 ## Unreleased — portage ARM64 (AArch64)
 
 - **Build portable.** `babachess.gpr` gagne une variable `BABA_TARGET`

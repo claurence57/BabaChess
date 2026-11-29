@@ -1,5 +1,11 @@
 # Construire un moteur d'échecs — guide
 
+> **Documentation BabaChess 2.x.** Ce guide décrit la ligne de développement
+> active (branche `babachess-2.x`, support ARM64 inclus). La ligne 1.x est
+> figée sur `main`, marquée par le tag `v1.x-final` : sa documentation est
+> celle de ce commit, conservée dans l'historique Git. Les chapitres ci-dessous
+> peuvent donc diverger de la 1.x — c'est voulu, ils décrivent le moteur 2.x.
+
 Ce guide explique, de façon **générale et pédagogique**, comment on développe un
 moteur d'échecs : les concepts, les composants et les compromis. Il prend
 **BabaChess** (moteur bitboard en Ada 2012) comme exemple concret, avec des

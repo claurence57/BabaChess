@@ -3952,3 +3952,54 @@ verts, `-gnatwe` en debug sans avertissement.
   `portable`).
 - Syzygy 6-7 pièces possible (adressage 64 bits) ; ARM32 hors périmètre (et
   limité aux tables ≤ 5 pièces), non supporté par ce port.
+
+## 113. Nettoyage des sources et contrats Ada 2012
+
+### 113.1 État mesuré avant travaux
+
+15 771 lignes Ada, 65 fichiers, 19,9 % de commentaires ; **aucun** code mort
+(0 sous-programme de spec jamais référencé, 0 sous-programme interne jamais
+appelé, 0 `TODO`/`FIXME`) ; 85 fonctions d'expression, 65 `if`-expressions,
+12 `Pre`, 6 `Post`, 4 quantificateurs, 8 `'Valid` ; `Dynamic_Predicate`,
+`'Old`, `Contract_Cases` et itérateurs personnalisés inutilisés. Le plan
+complet et son ordre sont dans `~/notes/babachess-nettoyage-ada2012.md` ;
+les étapes 1 à 4 sont appliquées ici.
+
+### 113.2 Ce qui a été fait
+
+- **Fonctions d'expression** : 30 corps `begin return X; end;` convertis en
+  `is (X);` (attaques, board, eval, hash, protocole, recherche, syzygy,
+  harnais de test). Transformation scriptée, relue, compilée.
+- **Contrat unifié** : `BBChess.Movegen.Squares_Valid (Moves, Count)` remplace
+  les quatre postconditions identiques ; `pragma Inline`.
+- **Commentaires** : les tournures d'archéologie (« previous arithmetic »,
+  « used to be parsed », « the old scheme », « the former Natural ») sont
+  réécrites en énoncé du mécanisme ; l'historique reste dans ce journal.
+- **Contrats de mouvement** : `Contract_Cases` sur `Make_Move` (promotion,
+  double poussée, roques ; le cas EP reste dans `Pre`, cf. 113.3),
+  postconditions d'horloge (50 coups, compteur) et, dans `Unmake_Move`,
+  l'égalité exacte de la clé, du matériel et des horloges avec ceux d'`Undo`.
+
+### 113.3 Piège GNAT : les Contract_Cases sont contrôlés après le corps
+
+Diagnostic mené sur perft kiwipete : un cas `En_Passant` lisant
+`Position.En_Passant` échouait alors que le même prédicat, dans le corps juste
+avant l'appel, voyait la bonne valeur. Comparaison des adresses (`Position'Address`)
+et des valeurs : même objet, valeur déjà remise à `Ep_None` par le corps. Un
+probe minimal le confirme sur un `in out Integer` (l'assertion tombe, donc le
+contrôle est postérieur au corps) — comportement à garder en tête : `Pre` pour
+l'état d'entrée, `Contract_Cases` pour ce qui ne dépend que de paramètres `in`.
+
+### 113.4 Documentation : rupture 2.x assumée
+
+- Bandeau « 2.x » en tête de `README.md`, `README-fr.md`, `docs/README-en.md`
+  et `docs/README-fr.md`, avec renvoi à la ligne 1.x figée sur `main`.
+- Tag annoté **`v1.x-final`** sur le commit `f61cba5` (état 1.x gelé), poussé :
+  l'historique 1.x reste consultable sans branche dédiée.
+
+### 113.5 Vérification
+
+- debug et checked : **335/335** ; portable et release : **322/322** ;
+  `-gnatwe` sur `obj/` nettoyé : zéro avertissement ;
+- perft : suite CPW **30/30** avec les contrats actifs (build debug) ;
+- benches : **467 051 / 1 809 934 / 4 767 382**, inchangés.
