@@ -54,9 +54,9 @@ package body BBChess.Hash is
 
    function Ep_Key (File : in Natural) return Bitboard is (Ep_Key_Val (File));
 
-   procedure Set_Keys_Enabled (On : in Boolean) is
+   procedure Set_Keys_Enabled (State : in Switch) is
    begin
-      Keys_Enabled_Flag := On;
+      Keys_Enabled_Flag := To_Boolean (State);
    end Set_Keys_Enabled;
 
    function Keys_Enabled return Boolean is (Keys_Enabled_Flag);

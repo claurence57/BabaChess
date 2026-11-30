@@ -43,6 +43,9 @@ use BBChess.Hash;
 
 with BBChess.Test_Harness;
 
+with BBChess.Switches;
+use BBChess.Switches;
+
 package body BBChess.Self_Tests.Position is
 
    procedure Assert (Condition : in Boolean; Message : in String)
@@ -61,7 +64,7 @@ package body BBChess.Self_Tests.Position is
          Bad   : Boolean := False;
       begin
          Load (P, "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
-         Set_Keys_Enabled (True);
+         Set_Keys_Enabled (On);
          for Step in 1 .. 40 loop
             if Hash.Compute (P) /= Hash_Key (P) then
                Bad := True;
@@ -75,12 +78,107 @@ package body BBChess.Self_Tests.Position is
             exit when Count = 0;
             Make_Move (P, Moves (1 + (Step * 7) mod Count), U);
          end loop;
-         Set_Keys_Enabled (False);
+         Set_Keys_Enabled (Off);
          Assert (not Bad, "incremental Zobrist diverged from Compute");
       end;
 
       Ada.Text_IO.Put_Line ("incremental Zobrist OK");
    end Test_Zobrist;
+
+   procedure Test_Incremental_Walk is
+      --  Property test of the incremental state, over several positions.
+      --  The walk plays a pseudo-random legal move per step and checks, after
+      --  every Make_Move, that the derived state equals a full recompute and
+      --  that the position is still structurally coherent; it then unmakes
+      --  every move in reverse order and checks that each unmake restores
+      --  the tuple its Undo_Info saved. A missed XOR on a rare move (castling,
+      --  en passant, a promotion capture) breaks here, in a few hundred moves,
+      --  where hand-picked positions would have to guess the exact move order.
+      Steps : constant := 120;
+      Bad   : Boolean := False;
+
+      procedure Walk (Index : in Positive; Fen : in String) is
+         P       : Position_Type;
+         U       : Undo_Info;
+         Moves   : Move_List;
+         Count   : Natural;
+         Depth   : Natural := 0;
+         Stack_M : array (1 .. Steps) of Move_Type;
+         Stack_U : array (1 .. Steps) of Undo_Info;
+      begin
+         Load (P, Fen);
+         for Step in 1 .. Steps loop
+            Generate_Legal_Moves (P, Moves, Count);
+            exit when Count = 0;
+            declare
+               Mv : constant Move_Type :=
+                 Moves (1 + (Step * 13 + Index * 7) mod Count);
+            begin
+               Make_Move (P, Mv, U);
+               Stack_M (Step) := Mv;
+               Stack_U (Step) := U;
+               Depth := Step;
+               if not Position_Coherent (P)
+                 or else Hash.Compute (P) /= Hash_Key (P)
+                 or else Compute_Material (P) /= Material (P)
+               then
+                  Ada.Text_IO.Put_Line
+                    ("  incremental state broken after move"
+                     & Natural'Image (Step) & " of position"
+                     & Positive'Image (Index));
+                  Bad := True;
+                  exit;
+               end if;
+            end;
+         end loop;
+
+         --  Unwind. Unmake_Move restores the derived tuple from Undo, so the
+         --  comparison checks that the incremental update cancels exactly.
+         for Step in reverse 1 .. Depth loop
+            Unmake_Move (P, Stack_M (Step), Stack_U (Step));
+            if Hash_Key (P) /= Stack_U (Step).Key
+              or else Material (P) /= Stack_U (Step).Material
+              or else Halfmove (P) /= Stack_U (Step).Halfmove
+              or else Fullmove (P) /= Stack_U (Step).Fullmove
+            then
+               Ada.Text_IO.Put_Line
+                 ("  unmake restored the wrong tuple at move"
+                  & Natural'Image (Step) & " of position"
+                  & Positive'Image (Index));
+               Bad := True;
+               exit;
+            end if;
+         end loop;
+
+         --  Back at the loaded position: the state must be the one Load built.
+         if not Bad then
+            if not Position_Coherent (P)
+              or else Hash.Compute (P) /= Hash_Key (P)
+              or else Compute_Material (P) /= Material (P)
+            then
+               Ada.Text_IO.Put_Line
+                 ("  position" & Positive'Image (Index)
+                  & " does not round-trip back to its loaded state");
+               Bad := True;
+            end if;
+         end if;
+      end Walk;
+
+   begin
+      Set_Keys_Enabled (On);
+      Walk (1, "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+      Walk (2, "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
+      Walk (3, "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1");
+      Walk (4, "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1");
+      Walk (5, "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NPPP/RNBQK2R w KQ - 0 1");
+      Walk (6, "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+      Walk (7, "8/8/8/8/8/8/6k1/4K2R w K - 0 1");
+      Walk (8, "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1");
+      Set_Keys_Enabled (Off);
+      Assert (not Bad,
+              "incremental state survives random legal walks (8 positions)");
+      Ada.Text_IO.Put_Line ("incremental walk OK");
+   end Test_Incremental_Walk;
 
    procedure Test_Packed_Moves is
    begin
@@ -339,6 +437,7 @@ package body BBChess.Self_Tests.Position is
    procedure Run is
    begin
       Test_Zobrist;
+      Test_Incremental_Walk;
       Test_Packed_Moves;
       Test_Fen_Validation;
       Test_Fen_Strict;

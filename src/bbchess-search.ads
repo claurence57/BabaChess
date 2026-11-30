@@ -15,6 +15,9 @@ use BBChess.Board;
 with BBChess.Moves;
 use BBChess.Moves;
 
+with BBChess.Switches;
+use BBChess.Switches;
+
 with BBChess.Movegen;
 
 with Ada.Exceptions;
@@ -50,7 +53,7 @@ package BBChess.Search is
    -- Record the keys of every position of the game so far (including the
    -- current one). Called before each timed search.
 
-   procedure Set_UCI_Mode (On : in Boolean);
+   procedure Set_UCI_Mode (State : in Switch);
    -- Enable/disable the UCI "info" output. When on, each completed
    -- iteration prints "info depth D score cp|mate X time T nodes N nps S
    -- pv m1 m2 ..." (the PV is extracted from the transposition table).

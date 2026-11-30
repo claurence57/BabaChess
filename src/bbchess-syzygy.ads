@@ -14,6 +14,9 @@ use BBChess.Board;
 with BBChess.Moves;
 use BBChess.Moves;
 
+with BBChess.Switches;
+use BBChess.Switches;
+
 package BBChess.Syzygy is
 
    -- Scores returned by the search for a tablebase win/loss (below mate,
@@ -38,7 +41,7 @@ package BBChess.Syzygy is
    -- True when at least one tablebase is loaded.
    pragma Inline (Enabled);
 
-   procedure Set_Fifty_Move_Rule (On : in Boolean);
+   procedure Set_Fifty_Move_Rule (State : in Switch);
    --  UCI "Syzygy50MoveRule" (default True). True honours the fifty-move
    --  rule: the search only trusts a WDL verdict with a zero halfmove clock
    --  (where rule50 cannot matter) and the DTZ root probe receives the real

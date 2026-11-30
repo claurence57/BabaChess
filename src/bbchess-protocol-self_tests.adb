@@ -28,6 +28,9 @@ use BBChess.Board;
 with BBChess.Moves;
 with BBChess.Notation;
 
+with BBChess.Switches;
+use BBChess.Switches;
+
 package body BBChess.Protocol.Self_Tests is
 
    use type BBChess.Protocol.UCI.Node_Count_Type;
@@ -362,7 +365,7 @@ package body BBChess.Protocol.Self_Tests is
       -- "uci" turned the UCI output on, and "setoption Threads 3" changed the
       -- thread count. Left set, they would make the later search tests print
       -- "info" lines and run multi-threaded (non-deterministic node counts).
-      Set_UCI_Mode (False);
+      Set_UCI_Mode (Off);
       Set_Threads (1);
       Set_Search_Param ("S_CONTEMPT", 0);
       Reset_Search;

@@ -13,6 +13,9 @@ use BBChess.Pieces;
 with BBChess.Board;
 use BBChess.Board;
 
+with BBChess.Switches;
+use BBChess.Switches;
+
 package BBChess.Hash is
 
    pragma Elaborate_Body (BBChess.Hash);
@@ -34,7 +37,7 @@ package BBChess.Hash is
    pragma Inline (Castle_Key);
    pragma Inline (Ep_Key);
 
-   procedure Set_Keys_Enabled (On : in Boolean);
+   procedure Set_Keys_Enabled (State : in Switch);
    function  Keys_Enabled return Boolean;
    -- When enabled, Make_Move updates Position.Key incrementally (used by the
    -- search / transposition table). Disabled by default so move generation

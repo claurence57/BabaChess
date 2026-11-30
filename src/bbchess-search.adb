@@ -53,6 +53,7 @@ with BBChess.Tunable;
 with BBChess.Search.TT;
 with BBChess.Search.Report;
 
+
 package body BBChess.Search is
 
    use BBChess.Search.TT;
@@ -644,6 +645,19 @@ package body BBChess.Search is
    end Captured_Kind;
    pragma Inline (Captured_Kind);
 
+   --  Ordering score bands, highest first. The gaps are deliberate: the
+   --  tunables have to fit between two bands without ever crossing one, so a
+   --  history peak (History_Max, at most 17_408) can never outrank the
+   --  counter-move score (800_000), which can never outrank a killer, which
+   --  can never outrank a capture. Naming the bands keeps that hierarchy
+   --  readable at the point of use instead of in a comment 400 lines above.
+   Score_Hash_Move    : constant Score_Type :=  100_000_000;
+   Score_Promotion    : constant Score_Type :=   50_000_000;
+   Score_Good_Capture : constant Score_Type :=    2_000_000;
+   Score_Bad_Capture  : constant Score_Type :=   -2_000_000;
+   Score_Killer_1     : constant Score_Type :=    1_000_000;
+   Score_Killer_2     : constant Score_Type :=      900_000;
+
    -- Move ordering score: hash move first, then captures (MVV-LVA), then
    -- promotions, then the killers, then the counter-move (the reply that
    -- refuted the same previous move elsewhere), then quiet moves ordered by
@@ -661,11 +675,11 @@ package body BBChess.Search is
                    Tactical   : in Boolean) return Score_Type is
    begin
       if Move = Hash_Move then
-         return 100_000_000;
+         return Score_Hash_Move;
       end if;
 
       if Move.Flag = Promotion then
-         return 50_000_000 + Ordering_Value (Kind (Move.Promotion));
+         return Score_Promotion + Ordering_Value (Kind (Move.Promotion));
       end if;
 
       if Tactical then
@@ -681,18 +695,18 @@ package body BBChess.Search is
               and then Attacker > Victim
               and then Static_Exchange_Value (Position, Move) < 0
             then
-               return -2_000_000 + Victim * 16 - Attacker;
+               return Score_Bad_Capture + Victim * 16 - Attacker;
             end if;
-            return 2_000_000 + Victim * 16 - Attacker;
+            return Score_Good_Capture + Victim * 16 - Attacker;
          end;
       end if;
 
       -- Quiet move.
       if Ply <= Max_Ply then
          if Move = Ctx.Killers (1, Ply) then
-            return 1_000_000;
+            return Score_Killer_1;
          elsif Move = Ctx.Killers (2, Ply) then
-            return 900_000;
+            return Score_Killer_2;
          end if;
          -- Counter-move: the move by the side to move that refuted the
          -- opponent's previous move (From-To) in this thread's earlier search.
@@ -723,9 +737,9 @@ package body BBChess.Search is
    -- lock and the line format (BBChess.Search.Report); these are the
    -- engine-facing entry points kept on this package's interface.
 
-   procedure Set_UCI_Mode (On : in Boolean) is
+   procedure Set_UCI_Mode (State : in Switch) is
    begin
-      Report.Set_Enabled (On);
+      Report.Set_Enabled (State);
    end Set_UCI_Mode;
 
    procedure Locked_Put_Line (S : in String) is
@@ -1227,7 +1241,7 @@ package body BBChess.Search is
          return Empty_Move;
       end if;
 
-      Hash.Set_Keys_Enabled (True);
+      Hash.Set_Keys_Enabled (On);
       TT.New_Search;
       Stop_Search := False;
       SMP_Counter.Reset;
@@ -1410,7 +1424,7 @@ package body BBChess.Search is
          return Empty_Move;
       end if;
 
-      Hash.Set_Keys_Enabled (True);
+      Hash.Set_Keys_Enabled (On);
       TT.New_Search;
 
       -- Clear the Lazy SMP stop flag once for every search: the previous

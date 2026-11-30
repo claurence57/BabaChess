@@ -21,9 +21,9 @@ package body BBChess.Search.Report is
    -- by default so --selftest and --bench print nothing.
    UCI_Output : Boolean := False;
 
-   procedure Set_Enabled (On : in Boolean) is
+   procedure Set_Enabled (State : in Switch) is
    begin
-      UCI_Output := On;
+      UCI_Output := To_Boolean (State);
    end Set_Enabled;
 
    function Enabled return Boolean is (UCI_Output);

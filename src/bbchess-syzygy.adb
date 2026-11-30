@@ -75,9 +75,9 @@ package body BBChess.Syzygy is
    --  Syzygy50MoveRule, default True).
    Rule50_On : Boolean := True;
 
-   procedure Set_Fifty_Move_Rule (On : in Boolean) is
+   procedure Set_Fifty_Move_Rule (State : in Switch) is
    begin
-      Rule50_On := On;
+      Rule50_On := To_Boolean (State);
    end Set_Fifty_Move_Rule;
 
    function Fifty_Move_Rule return Boolean is (Rule50_On);

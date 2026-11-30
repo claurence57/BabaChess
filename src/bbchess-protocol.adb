@@ -43,6 +43,9 @@ use BBChess.Eval;
 
 with BBChess.Protocol.UCI;
 
+with BBChess.Switches;
+use BBChess.Switches;
+
 package body BBChess.Protocol is
 
    use Ada.Strings.Unbounded;
@@ -658,7 +661,8 @@ package body BBChess.Protocol is
       elsif Key = "syzygypath" and then Opt.Is_Value then
          Configure_Syzygy (Value);
       elsif Key = "syzygy50moverule" and then Opt.Is_Value then
-         BBChess.Syzygy.Set_Fifty_Move_Rule (To_Lower (Value) = "true");
+         BBChess.Syzygy.Set_Fifty_Move_Rule
+           (From_Boolean (To_Lower (Value) = "true"));
       elsif Key = "contempt" and then Opt.Is_Value then
          --  Set_Search_Param clamps to the advertised range (-100 .. 100).
          Set_Search_Param ("S_CONTEMPT", UCI.Parse_Integer (Value, 0));
@@ -698,7 +702,7 @@ package body BBChess.Protocol is
          begin
             if Cmd = "uci" then
                UCI_Mode := True;
-               Set_UCI_Mode (True);
+               Set_UCI_Mode (On);
                UCI_Handshake;
 
             elsif Cmd = "isready" and then UCI_Mode then
@@ -773,7 +777,7 @@ package body BBChess.Protocol is
       Elo_Limit := 2_800;
       Set_MultiPV (1);
       Set_Mate_Limit (0);
-      BBChess.Syzygy.Set_Fifty_Move_Rule (True);
+      BBChess.Syzygy.Set_Fifty_Move_Rule (On);
    end Reset;
 
    function Exit_Requested return Boolean is (Quit);

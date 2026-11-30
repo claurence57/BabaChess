@@ -16,9 +16,10 @@ with Ada.Exceptions;
 with BBChess.Eval;
 use BBChess.Eval;
 
+
 package BBChess.Search.Report is
 
-   procedure Set_Enabled (On : in Boolean);
+   procedure Set_Enabled (State : in Switch);
    function Enabled return Boolean;
 
    procedure Put_Line (S : in String);
