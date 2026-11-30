@@ -37,9 +37,8 @@ package BBChess.Syzygy is
    function Largest return Natural;
    -- Largest number of pieces available in the loaded tablebases (0 = none).
 
-   function Enabled return Boolean;
+   function Enabled return Boolean with Inline;
    -- True when at least one tablebase is loaded.
-   pragma Inline (Enabled);
 
    procedure Set_Fifty_Move_Rule (State : in Switch);
    --  UCI "Syzygy50MoveRule" (default True). True honours the fifty-move
@@ -51,8 +50,7 @@ package BBChess.Syzygy is
    --  / correspondence reading, where the rule does not apply. Must not be
    --  changed while a search is running.
 
-   function Fifty_Move_Rule return Boolean;
-   pragma Inline (Fifty_Move_Rule);
+   function Fifty_Move_Rule return Boolean with Inline;
 
    function Probe_WDL (Position : in Position_Type) return Integer;
    -- Fathom WDL value (0..4) from the side to move's point of view, or -1 when
@@ -61,10 +59,9 @@ package BBChess.Syzygy is
    -- when it is off; the caller decides which clocks it is willing to trust
    -- (the search probes a non-zero clock only with the rule ignored).
 
-   function Has_DTZ return Boolean;
+   function Has_DTZ return Boolean with Inline;
    -- True when the loaded tablebases include DTZ data (distance to zero),
    -- required by the root probe. False with WDL-only tables.
-   pragma Inline (Has_DTZ);
 
    function Probe_Root_Move
      (Position : in Position_Type; Move : out Move_Type;

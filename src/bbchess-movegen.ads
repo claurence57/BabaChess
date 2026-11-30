@@ -81,7 +81,7 @@ package BBChess.Movegen is
    -- established it (an incorrect guess would generate illegal evasions).
 
    function King_In_Check (Position : in Position_Type; Color : in Color_Type)
-     return Boolean;
+     return Boolean with Inline;
    -- True when the king of the given color is attacked by the opponent.
 
    function Gives_Check (Position : in Position_Type;
@@ -96,11 +96,11 @@ package BBChess.Movegen is
 
    function Is_Attacked (Position : in Position_Type;
                          Square   : in Square_Type;
-                         By       : in Color_Type) return Boolean;
+                         By       : in Color_Type) return Boolean with Inline;
    -- True when Square is attacked by any piece of color By.
 
    function Pin_Mask (Position : in Position_Type; Color : in Color_Type)
-     return Bitboard;
+     return Bitboard with Inline;
    -- Bitboard of the pieces of Color that are absolutely pinned: they stand
    -- between their own king and an enemy slider of matching direction, so
    -- they cannot legally move off the pin line.
@@ -115,8 +115,5 @@ package BBChess.Movegen is
    --  counterpart is BBChess.Notation.From_String.
 
    --  Hot helpers: inline the wrappers into the move generator and search.
-   pragma Inline (King_In_Check);
-   pragma Inline (Is_Attacked);
-   pragma Inline (Pin_Mask);
 
 end BBChess.Movegen;

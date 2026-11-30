@@ -21,13 +21,10 @@ use BBChess.Eval;
 
 package BBChess.Piece_Values is
 
-   function Ordering_Value (Kind : in Kind_Type) return Score_Type;
+   function Ordering_Value (Kind : in Kind_Type) return Score_Type with Inline;
    -- Centipawn value used by the search move ordering (King = 0).
 
-   function SEE_Value (Kind : in Kind_Type) return Score_Type;
+   function SEE_Value (Kind : in Kind_Type) return Score_Type with Inline;
    -- Centipawn value used by the static exchange evaluation (King = 10_000).
-
-   pragma Inline (Ordering_Value);
-   pragma Inline (SEE_Value);
 
 end BBChess.Piece_Values;

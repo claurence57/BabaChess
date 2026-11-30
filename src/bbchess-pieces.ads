@@ -21,20 +21,15 @@ package BBChess.Pieces is
       Black_Pawn, Black_Knight, Black_Bishop, Black_Rook, Black_Queen, Black_King);
 
    function Opposite (Color : in Color_Type) return Color_Type is
-     (if Color = White then Black else White);
+     (if Color = White then Black else White) with Inline;
 
    function Color (Piece : in Piece_Type) return Color_Type is
-     (if Piece_Type'Pos (Piece) < 6 then White else Black);
+     (if Piece_Type'Pos (Piece) < 6 then White else Black) with Inline;
 
    function Kind (Piece : in Piece_Type) return Kind_Type is
-     (Kind_Type'Val (Piece_Type'Pos (Piece) mod 6));
+     (Kind_Type'Val (Piece_Type'Pos (Piece) mod 6)) with Inline;
 
    function Make (Color : in Color_Type; Kind : in Kind_Type) return Piece_Type is
-     (Piece_Type'Val (Color_Type'Pos (Color) * 6 + Kind_Type'Pos (Kind)));
-
-   pragma Inline (Opposite);
-   pragma Inline (Color);
-   pragma Inline (Kind);
-   pragma Inline (Make);
+     (Piece_Type'Val (Color_Type'Pos (Color) * 6 + Kind_Type'Pos (Kind))) with Inline;
 
 end BBChess.Pieces;

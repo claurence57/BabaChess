@@ -192,13 +192,11 @@ package BBChess.Eval.Tables is
      P_KS_Lo           => 20,
      P_KS_Hi           => 20);
 
-   function Piece_Value (Kind : in Kind_Type) return Score_Type;
-   pragma Inline (Piece_Value);
+   function Piece_Value (Kind : in Kind_Type) return Score_Type with Inline;
    --  Material value of one piece kind (the tunable Params entries).
 
    function PST (Kind : in Kind_Type; Color : in Color_Type;
-                 Square : in Square_Type) return Score_Type;
-   pragma Inline (PST);
+                 Square : in Square_Type) return Score_Type with Inline;
    --  Piece-square value of Square for a piece of Kind and Color.
 
    -- Flat (piece, square) table combining material and PST, precomputed at

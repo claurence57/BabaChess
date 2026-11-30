@@ -34,8 +34,7 @@ package BBChess.Search.TT is
    Min_MB     : constant := 1;
    Max_MB     : constant := 1_024;
 
-   function Mate_Clamp (S : in Score_Type) return Score_Type;
-   pragma Inline (Mate_Clamp);
+   function Mate_Clamp (S : in Score_Type) return Score_Type with Inline;
    --  Keep a score out of the mate band (a fail-low bound already in the
    --  band would be mistaken for a proven mate by the parent).
 
@@ -66,8 +65,7 @@ package BBChess.Search.TT is
    function Size_MB return Natural;
    --  Effective allocation, in MiB (after rounding down).
 
-   procedure Prefetch (Position : in Position_Type);
-   pragma Inline (Prefetch);
+   procedure Prefetch (Position : in Position_Type) with Inline;
    --  Software prefetch of the bucket, issued at node entry.
 
    type Probe_Result is record
@@ -89,8 +87,7 @@ package BBChess.Search.TT is
                    Ply       : in Natural;
                    Alpha     : in Score_Type;
                    Beta      : in Score_Type;
-                   Min_Depth : in Integer) return Probe_Result;
-   pragma Inline (Probe);
+                   Min_Depth : in Integer) return Probe_Result with Inline;
    --  Read the two-entry bucket once and decide. Min_Depth is the shallowest
    --  entry that may cut: the remaining depth in the main search, 0 in
    --  quiescence (where any scored entry is usable).

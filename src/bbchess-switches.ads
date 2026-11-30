@@ -16,14 +16,11 @@ package BBChess.Switches is
    type Switch is (Off, On);
 
    function From_Boolean (Value : in Boolean) return Switch is
-     (if Value then On else Off);
+     (if Value then On else Off) with Inline;
    --  Boundary conversion for the protocol text ("true" / "false").
 
    function To_Boolean (Value : in Switch) return Boolean is
-     (Value = On);
+     (Value = On) with Inline;
    --  Back to the internal flag representation.
-
-   pragma Inline (From_Boolean);
-   pragma Inline (To_Boolean);
 
 end BBChess.Switches;

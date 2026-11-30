@@ -25,11 +25,8 @@ package BBChess.Board is
 
    type Bitboard is mod 2 ** 64;
 
-   function File_Of (Square : in Square_Type) return Natural is (Square mod 8);
-   function Rank_Of (Square : in Square_Type) return Natural is (Square / 8);
-
-   pragma Inline (File_Of);
-   pragma Inline (Rank_Of);
+   function File_Of (Square : in Square_Type) return Natural is (Square mod 8) with Inline;
+   function Rank_Of (Square : in Square_Type) return Natural is (Square / 8) with Inline;
 
    --  Static, read-only mask with exactly one bit set for each square. An
    --  aggregate avoids elaboration code and any package-elaboration ordering.
@@ -103,17 +100,17 @@ package BBChess.Board is
 
    --  Derived-state readers. Plain inlineable accessors (no contracts), so
    --  every build keeps the hot path flat.
-   function Hash_Key (Position : in Position_Type) return Bitboard;
-   function Material (Position : in Position_Type) return Integer;
-   function Halfmove (Position : in Position_Type) return Natural;
-   function Fullmove (Position : in Position_Type) return Positive;
+   function Hash_Key (Position : in Position_Type) return Bitboard with Inline;
+   function Material (Position : in Position_Type) return Integer with Inline;
+   function Halfmove (Position : in Position_Type) return Natural with Inline;
+   function Fullmove (Position : in Position_Type) return Positive with Inline;
 
    procedure Set_Derived_State
      (Position  : in out Position_Type;
       Key        : in Bitboard;
       Material   : in Integer;
       Halfmove   : in Natural;
-      Fullmove   : in Positive);
+      Fullmove   : in Positive) with Inline;
    --  The only write path for the derived state. Make_Move and Unmake_Move
    --  call it with their incrementally computed tuple, Load and
    --  Start_Position with a fresh one. Callers must pass a tuple consistent
@@ -133,23 +130,23 @@ package BBChess.Board is
    --  Intended for load time and diagnostics, never for the hot path.
 
    function Piece_Board
-     (Position : in Position_Type; Piece : in Piece_Type) return Bitboard;
+     (Position : in Position_Type; Piece : in Piece_Type) return Bitboard with Inline;
    --  Read-only view of one piece bitboard.
 
-   function Piece_Boards (Position : in Position_Type) return Piece_Board_Array;
-   function Color_Boards (Position : in Position_Type) return Color_Board_Array;
+   function Piece_Boards (Position : in Position_Type) return Piece_Board_Array with Inline;
+   function Color_Boards (Position : in Position_Type) return Color_Board_Array with Inline;
    --  Snapshots by value for algorithms such as SEE that mutate a compact,
    --  private working copy. Changing a snapshot cannot corrupt Position.
 
    function Color_Board (Position : in Position_Type; Color : in Color_Type)
-     return Bitboard;
+     return Bitboard with Inline;
    --  Incrementally maintained union of the six piece boards of Color.
 
-   function Occupancy (Position : in Position_Type) return Bitboard;
+   function Occupancy (Position : in Position_Type) return Bitboard with Inline;
    --  Incrementally maintained union of every piece board.
 
    function Is_Empty (Position : in Position_Type; Square : in Square_Type)
-     return Boolean;
+     return Boolean with Inline;
    --  True when no piece stands on Square.
 
    function Piece_On
@@ -161,7 +158,7 @@ package BBChess.Board is
    function Piece_At
      (Position : in Position_Type;
       Square   : in Square_Type;
-      Piece    : out Piece_Type) return Boolean;
+      Piece    : out Piece_Type) return Boolean with Inline;
    --  Look up the piece standing on Square. Returns True (and fills Piece)
    --  when Square is occupied, False when it is empty.
 
@@ -215,25 +212,17 @@ package BBChess.Board is
    --  Index of the least significant set bit. The GCC intrinsic is undefined
    --  for zero, so this public precondition is part of the API.
 
-   function Popcount (Board : in Bitboard) return Natural;
+   function Popcount (Board : in Bitboard) return Natural with Inline;
    --  Number of set bits (population count).
 
    --  Hot cross-unit primitives: inlined into callers under -gnatN.
-   pragma Inline (Piece_Board);
-   pragma Inline (Piece_Boards);
-   pragma Inline (Color_Boards);
-   pragma Inline (Piece_At);
-   pragma Inline (Color_Board);
-   pragma Inline (Occupancy);
-   pragma Inline (Is_Empty);
-   pragma Inline (Hash_Key);
-   pragma Inline (Material);
-   pragma Inline (Halfmove);
-   pragma Inline (Fullmove);
-   pragma Inline (Set_Derived_State);
 #if ASSERTS then
    --  GNAT does not enforce Pre/Post on subprograms inlined at -O3. Keep the
-   --  checked/debug builds honest; release retains the zero-cost hot path.
+   --  checked/debug builds honest: no inlining, so the contracts run. Release
+   --  asks for the opposite and keeps the zero-cost hot path. The two pragmas
+   --  are mutually exclusive by construction: an aspect Inline plus a
+   --  No_Inline pragma on the same entity is a warning ("both specified"),
+   --  which -gnatwe would turn into a build failure.
    pragma No_Inline (Piece_On);
    pragma No_Inline (Lowest_Bit);
    pragma No_Inline (Put_Piece);
@@ -246,7 +235,6 @@ package BBChess.Board is
    pragma Inline (Remove_Piece);
    pragma Inline (Move_Piece);
 #end if;
-   pragma Inline (Popcount);
 
 private
 
