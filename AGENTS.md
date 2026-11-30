@@ -53,15 +53,21 @@ gprbuild -P babachess.gpr -XMode=debug        # -> ./bin/babachess
 ## Test & verify (no test framework; CI runs in GitHub Actions)
 
 ```bash
-./bin/babachess --selftest    # 322 checks (335 with assertions): perft 1-5,
+./bin/babachess --selftest    # 324 checks (337 with assertions): perft 1-5,
                                  # Zobrist, packed moves, FEN validation, search,
-                                 # repetition, SEE, evaluation, Polyglot and
-                                 # protocol. Pass/fail counter; non-zero on failure.
+                                 # repetition, SEE, evaluation, Polyglot,
+                                 # protocol, plus two property tests (a random
+                                 # legal walk over the incremental state and the
+                                 # transposition table). Non-zero on failure.
 ./bin/babachess --bench 9     # 8 fixed positions at depth 9 -> nodes/time/knps
+make check                    # --selftest + check_docs.py + check_style.py
 ```
 
-- CI (`.github/workflows/ci.yml`): builds `debug` with warnings as errors
-  (`-cargs:ada -gnatwe`), then `release`/`portable`/`checked` and `--selftest`.
+- CI (`.github/workflows/ci.yml`): runs `check_docs.py` (bilingual parity and
+  links) and `check_style.py` (layout) first, builds `debug` with warnings as
+  errors (`-cargs:ada -gnatwe`), then `release`/`portable`/`checked` and
+  `--selftest`. A second job cross-builds for `aarch64` and runs `--selftest`
+  under `qemu-aarch64-static`, so the port cannot break silently.
 
 - **Golden rule**: any movegen/search/eval change must keep `--selftest` green
   (perft counts must not change) and keep evaluation symmetric.
@@ -117,6 +123,18 @@ when none exists): `Clocks.Immediate` is a signal, never a search budget.
 
 - Ada unit ↔ file name: `BBChess.Search.PV` → `bbchess-search-pv.adb`;
   `BBChess.See` → `bbchess-see.adb`.
+- Layout is gated, not argued: `python3 scripts/check_style.py` fails on any
+  line over 100 columns, on tabs and on trailing whitespace (CI runs it).
+- Inlining: an aspect `with Inline` on declarations in specs, `pragma Inline`
+  only in bodies (where the aspect is illegal). Never both `Inline` and
+  `No_Inline` on one entity — GNAT warns and `-gnatwe` fails; the deliberate
+  cases (`Board`'s hot primitives, `Eval.Static`) use an exclusive
+  `#if ASSERTS` block.
+- A helper that exists only for a contract is marked `with Ghost` (for example
+  `Movegen.Squares_Valid`): it then leaves builds made with assertions off.
+- UCI toggles take `BBChess.Switches.Switch` (`Off`/`On`), not a bare Boolean,
+  so `Set_UCI_Mode (On)` reads as what it does and the protocol text converts
+  through `From_Boolean`.
 - FEN is strict: exactly six fields, and malformed input raises with the field
   number and the rejected value (surfaced as `info string bad FEN: ...`).
   Four-field EPD lines are rejected — scripts feeding FENs to the engine must
