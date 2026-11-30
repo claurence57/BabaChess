@@ -4054,3 +4054,32 @@ Deux enseignements de mécanique Ada :
 - Vérification : 322/322 release et portable, 335/335 debug et checked, suite
   perft 30/30, benches **467 051 / 1 809 934 / 4 767 382** inchangés,
   `-gnatwe` silencieux sur `obj/` nettoyé.
+
+## 116. `Positional_Score` en record, et deux chantiers clos sans code
+
+- **`Positional_Score` retourne un `Side_Score`.** La fonction portait trois
+  paramètres `out` (`Near_Danger`, `Far_Danger`, `Attackers`) plus le score
+  retourné : dix paramètres au total. Ada 2012 permet de rendre le tout dans un
+  record (`Value`, `Near`, `Far`, `Attackers`) ; les deux appels de `Static_Core`
+  lisent `W_Terms.Value` / `B_Terms.Value` et passent `B_Terms.Near` etc. à
+  `King_Safety`. Signature : sept paramètres, un résultat. Aucune ligne de
+  calcul n'a changé ; l'identité des nœuds de bench (467 051 / 1 809 934 /
+  4 767 382) le confirme.
+- **Paquet enfant `Search.Ordering` : non fait, et c'est délibéré.** Le code
+  d'ordonnancement lit le contexte de recherche (~1,2 Mo, dont les tables
+  d'historique) et la table des paramètres réglables. Pour en faire un enfant,
+  il faudrait remonter `Search_Context`, `Search_Param_Array` et les constantes
+  associées dans la partie privée de `search.ads` : la partie privée d'un paquet
+  est une interface (pour ses enfants), et y déplacer un mégaoctet de contexte
+  plus la surface de tuning pour gagner une séparation cosmétique serait un
+  mauvais échange. Les sept fonctions restent groupées dans le corps sous leur
+  en-tête de section, avec l'état qu'elles utilisent — la règle du projet
+  (sous-unité ou enfant selon qui voit l'état privé) donne ici « reste dans le
+  corps ».
+- **Itérateur `Move_List` : non fait, et c'est délibéré.** `Move_List` est un
+  tableau de 256 entrées dont seul le préfixe `1 .. Count` est valide, et le
+  `Count` voyage séparément (les générateurs le retournent en `out`). Un
+  itérateur Ada 2012 exigerait soit un record d'enrobage à chaque frontière de
+  générateur, soit d'itérer les 256 entrées et de filtrer — les deux coûtent
+  plus qu'ils ne lisent mieux, sur le chemin chaud. La forme actuelle (tableau
+  + préfixe valide + compteur) est documentée dans le spec de `Movegen`.

@@ -38,6 +38,10 @@
   façade de 58 lignes plus sept paquets enfants par domaine (Board, Position,
   Eval, Search, Tables, Text, Smp) ; ordre d'exécution et compteurs inchangés
   (322/335), `with`/`use` réduits au strict nécessaire.
+- **`Positional_Score` rend un record.** Les trois paramètres `out` (danger
+  proche, danger lointain, nombre d'attaquants) deviennent un résultat
+  `Side_Score` ; dix paramètres tombent à sept, les calculs sont inchangés et
+  les nœuds de bench identiques.
 - **Rupture 2.x dans la documentation.** Le README et le guide portent un
   bandeau « 2.x » et renvoient à la ligne 1.x figée sur `main` ; le tag
   `v1.x-final` marque le commit gelé, ce qui conserve l'historique 1.x sans
