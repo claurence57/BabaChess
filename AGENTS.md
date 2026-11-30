@@ -25,6 +25,7 @@ and `CHANGELOG_TECHNIQUE.md` cover the engine. `README.md` describes BabaChess;
 make                                          # release, ISA auto-detected
 make portable                                 # generic x86-64
 make debug                                    # assertions + warnings
+make check                                    # release + selftest + docs/style gates
 # or directly with gprbuild:
 gprbuild -P babachess.gpr -XMode=release      # -> ./bin/babachess
 gprbuild -P babachess.gpr -XMode=portable     # -> ./bin/babachess
