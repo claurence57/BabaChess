@@ -4083,3 +4083,35 @@ Deux enseignements de mécanique Ada :
   générateur, soit d'itérer les 256 entrées et de filtrer — les deux coûtent
   plus qu'ils ne lisent mieux, sur le chemin chaud. La forme actuelle (tableau
   + préfixe valide + compteur) est documentée dans le spec de `Movegen`.
+
+## 117. Test de propriété de l'état incrémental, `Switch`, bandes d'ordre, garde de style
+
+- **Test de propriété (`Test_Incremental_Walk`).** Huit positions (départ,
+  kiwipete, finale en passant, promotions, deux finales de tour, finale de
+  pion), 120 coups légaux pseudo-aléatoires chacune. Après chaque `Make_Move` :
+  `Position_Coherent`, `Hash.Compute = Hash_Key`, `Compute_Material =
+  Material`. La marche est ensuite déroulée en sens inverse et chaque
+  `Unmake_Move` doit restaurer exactement le tuple (`Key`, `Material`,
+  `Halfmove`, `Fullmove`) que son `Undo_Info` avait enregistré ; au retour, la
+  position doit être celle chargée. Un seul contrôle agrégé (le détail est
+  imprimé sur échec) : 323/336. Le test a été validé par sabotage — neutraliser
+  la mise à jour de clé de l'en passant dans `Make_Move` le fait échouer au
+  coup 61 de la position 5, message à l'appui, puis l'échec disparaît une fois
+  la ligne restaurée.
+- **`BBChess.Switches`.** Les quatre interrupteurs qui venaient d'UCI
+  (`Set_Keys_Enabled`, `Search.Report.Set_Enabled`, `Search.Set_UCI_Mode`,
+  `Syzygy.Set_Fifty_Move_Rule`) prennent un `Switch` (`Off`/`On`) au lieu d'un
+  `Boolean` : le site d'appel dit ce qu'il fait, et la conversion depuis le
+  texte du protocole est explicite (`From_Boolean`). Le paquet s'appelle
+  `Switches` et non `Switch` : un paquet et son propre type homonyme rendent le
+  nom ambigu dans les clauses `use`.
+- **Bandes d'ordonnancement nommées.** `Score_Hash_Move`,
+  `Score_Promotion`, `Score_Good_Capture`, `Score_Bad_Capture`,
+  `Score_Killer_1`, `Score_Killer_2` remplacent six littéraux dans `Order` ;
+  la hiérarchie et les écarts voulus (les réglables doivent tenir entre deux
+  bandes sans en franchir une) se lisent à l'endroit où ils servent.
+- **Garde de style (`scripts/check_style.py`).** Trois règles mécaniques et
+  vérifiées en CI à côté de `check_docs.py` : 100 colonnes au plus, pas de
+  tabulation, pas d'espace en fin de ligne. La table Polyglot (781 valeurs)
+  est repliée à trois valeurs par ligne pour que la règle tienne sans liste
+  d'exceptions. État : 81 fichiers, 0 écart.

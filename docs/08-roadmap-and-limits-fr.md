@@ -143,8 +143,8 @@ négatifs**, car savoir ce qui échoue vous empêche de le refaire plus tard.
 
 BabaChess est un moteur artisanal classique, à peu près au niveau de GNU Chess
 6.2.7. Ses gains sont venus dans l'ordre ci-dessus : correction par le perft et
-une suite de self-tests qui compte aujourd'hui 322 contrôles en release/portable
-et 335 avec assertions, vitesse par les bitboards à attaques PEXT, puis
+une suite de self-tests qui compte aujourd'hui 323 contrôles en release/portable
+et 336 avec assertions, vitesse par les bitboards à attaques PEXT, puis
 ordonnancement des coups, puis un important travail de recherche, puis une
 évaluation réglée à la Texel.
 

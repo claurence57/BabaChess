@@ -38,6 +38,15 @@
   façade de 58 lignes plus sept paquets enfants par domaine (Board, Position,
   Eval, Search, Tables, Text, Smp) ; ordre d'exécution et compteurs inchangés
   (322/335), `with`/`use` réduits au strict nécessaire.
+- **Test de propriété de l'état incrémental.** Huit positions, 120 coups
+  légaux pseudo-aléatoires chacune : clé, matériel et cohérence vérifiés après
+  chaque coup, restauration exacte du tuple d'`Undo_Info` après chaque
+  annulation. Validé par sabotage sur la clé de l'en passant.
+- **`Switch` (`Off`/`On`) et bandes d'ordre nommées.** Les quatre
+  interrupteurs UCI ne prennent plus un `Boolean` ; les six scores de
+  `Order` ont un nom.
+- **Garde de style en CI** (`scripts/check_style.py`) : 100 colonnes, pas de
+  tabulation, pas d'espace final ; table Polyglot repliée en conséquence.
 - **`Positional_Score` rend un record.** Les trois paramètres `out` (danger
   proche, danger lointain, nombre d'attaquants) deviennent un résultat
   `Side_Score` ; dix paramètres tombent à sept, les calculs sont inchangés et

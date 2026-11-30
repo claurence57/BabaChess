@@ -85,6 +85,9 @@ Any tuned set must be confirmed by a long SPRT before adoption.
 
 - Ada 2012; match the existing naming and the file/unit convention
   (`BBChess.Search.PV` -> `bbchess-search-pv.adb`).
+- Mechanical layout is enforced, not argued: `python3 scripts/check_style.py`
+  fails on any line over 100 columns, on tabs and on trailing whitespace. CI
+  runs it next to the documentation check, so a wide line is a red build.
 - Never suppress type errors, never leave an empty exception handler.
 - Keep the hot path free of per-node allocation and of work that changes the
   search tree unintentionally.

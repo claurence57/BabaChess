@@ -1070,7 +1070,8 @@ package body BBChess.Eval is
       Tables.Dump_Params;
    end Dump_Params;
 
-   function Static (Position : in Position_Type) return Score_Type is (Static_Core (Position, null));
+   function Static (Position : in Position_Type) return Score_Type is
+     (Static_Core (Position, null));
 
    function Breakdown (Position : in Position_Type;
                        Terms    : out Eval_Breakdown) return Score_Type

@@ -130,6 +130,10 @@ Les mêmes binaires compilés pour les deux cibles ont été comparés :
 | roque 1–3 | 48 / 2 039 / 97 862 | identiques |
 | prise en passant 1–3 | 14 / 191 / 2 812 | identiques |
 | `scripts/perft_suite.sh` | 30/30 | 30/30 |
+
+Les compteurs de `--selftest` sont ceux mesurés au commit du port (322) ; la
+suite a gagné un contrôle depuis (`DEVELOPMENT.md` §117), sans changer les
+arbres de recherche ni les valeurs de perft.
 | `--bench` 9 / 12 / 14 (nœuds) | 467 051 / 1 809 934 / 4 767 382 | identiques |
 
 Les temps diffèrent (qemu-user émule l'instruction), les **comptes de nœuds

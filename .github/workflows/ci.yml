@@ -41,6 +41,9 @@ jobs:
       - name: Documentation check (bilingual parity + links)
         run: python3 scripts/check_docs.py
 
+      - name: Style check (column limit, tabs, trailing blanks)
+        run: python3 scripts/check_style.py
+
       # -cargs:ada -gnatwe turns every Ada warning into an error, so this step
       # fails on the first warning (debug already carries -gnatwa -gnatVa).
       - name: Build debug (warnings as errors)

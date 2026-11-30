@@ -27,13 +27,15 @@ package body BBChess.Board is
    -- Piece_Boards --
    ------------------
 
-   function Piece_Boards (Position : in Position_Type) return Piece_Board_Array is (Position.Board.Pieces);
+   function Piece_Boards (Position : in Position_Type)
+     return Piece_Board_Array is (Position.Board.Pieces);
 
    ------------------
    -- Color_Boards --
    ------------------
 
-   function Color_Boards (Position : in Position_Type) return Color_Board_Array is (Position.Board.Color_Occ);
+   function Color_Boards (Position : in Position_Type)
+     return Color_Board_Array is (Position.Board.Color_Occ);
 
    -----------------
    -- Color_Board --
@@ -192,7 +194,8 @@ package body BBChess.Board is
    -- Lowest_Bit --
    ---------------
 
-   function Lowest_Bit (Board : in Bitboard) return Square_Type is (Square_Type (Intrin_Ctz (Board)));
+   function Lowest_Bit (Board : in Bitboard) return Square_Type is
+     (Square_Type (Intrin_Ctz (Board)));
 
    -------------
    -- Popcount --
