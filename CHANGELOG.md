@@ -38,6 +38,13 @@
   façade de 58 lignes plus sept paquets enfants par domaine (Board, Position,
   Eval, Search, Tables, Text, Smp) ; ordre d'exécution et compteurs inchangés
   (322/335), `with`/`use` réduits au strict nécessaire.
+- **`Inline` unifié.** Aspect `with Inline` sur les déclarations des specs
+  (47 conversions), `pragma Inline` conservé dans les corps, seule orthographe
+  légale. Le conflit `Inline`/`No_Inline` conditionnel de `Board` et `Static`
+  est résolu en bloc exclusif.
+- **Test de propriété de la TT.** `Test_TT_Round_Trip` : 40 positions réelles,
+  aller-retour `Store`/`Probe` exact, seuil de profondeur, bornes `Lower`/
+  `Upper`, et légalité de tout coup rendu. Validé par sabotage.
 - **`Ghost` et `make check`.** `Squares_Valid` (postcondition partagée des
   générateurs) est `Ghost` : elle sort des binaires sans assertions. Nouvelle
   cible `make check` (self-tests + docs + style). Le `* 16` du MVV-LVA est

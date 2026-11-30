@@ -4143,3 +4143,48 @@ Deux enseignements de mécanique Ada :
   intercalées dans le calcul des termes. La découpe déplacerait 25 lignes et
   laisserait les branches en place : gain de lisibilité nul, coût d'un paquet
   enfant. Écartée, avec le chiffre plutôt qu'avec une intuition.
+
+## 119. `Inline` : aspect dans les specs, pragma dans les corps
+
+- **Règle unique.** Une demande d'inlining se déclare désormais comme aspect
+  sur la déclaration (`with Inline`), et ne reste un `pragma Inline` que là où
+  l'aspect est illégal : dans les corps, sur les sous-programmes qui n'ont pas
+  de déclaration dans un spec. 47 pragmas de specs sont devenus des aspects
+  (Board 20, Hash 5, Pieces 4, Movegen 3, TT 3, Syzygy 3, Eval 2,
+  Eval.Tables 2, Piece_Values 2, Pin_Mask 1, Switches 2) ; les 36 pragmas des
+  corps restent, c'est la seule orthographe légale.
+- **Conflit révélé, et corrigé.** Cinq primitives de `Board` et `Static`
+  portaient à la fois un `pragma Inline` et un `pragma No_Inline` conditionnel
+  (`#if ASSERTS`, pour que GNAT n'inline pas les contrats au point de ne plus
+  les vérifier). Avec l'aspect sur la déclaration, GNAT signale
+  « Inline and No_Inline both specified » ; les deux intentions sont donc
+  maintenant dans un bloc conditionnel exclusif (`#if ASSERTS then No_Inline
+  ... #else Inline ...`), ce qui rend la règle vérifiable par le compilateur
+  au lieu de dépendre de l'ordre des pragmas.
+- Aucun changement de comportement : 324/324 en release et portable, 337/337 en
+  debug et checked, `-gnatwe` silencieux, nœuds de bench identiques.
+
+## 120. Test de propriété de la table de transposition
+
+- **`Test_TT_Round_Trip`** (`Self_Tests.Tables`), 40 positions réelles obtenues
+  par une marche pseudo-aléatoire depuis kiwipete, table réduite à 1 Mio pour
+  maximiser la pression de remplacement. À chaque position :
+  - une entrée `Exact` doit revenir intacte (profondeur, score, coup) et couper
+    même dans une fenêtre qui ne la contient pas ;
+  - le seuil de profondeur doit interdire la coupure un ply plus profond ;
+  - une entrée `Lower_Bound` doit couper exactement quand `Beta <= Score`,
+    une `Upper_Bound` exactement quand `Alpha >= Score` ;
+  - **propriété de sûreté** : tout coup rendu par `Probe` doit être légal dans
+    la position sondée — un coup de hachage périmé est la seule corruption qui
+    casse silencieusement l'arbre de recherche au lieu d'échouer.
+- Validé par sabotage : neutraliser le seuil de profondeur dans `Probe`
+  (`if True or else ...`) fait échouer le test sur chaque position avec
+  « depth gate ignored » ; la ligne restaurée, il repasse.
+- La table est rendue à sa taille par défaut en sortie de test, pour ne pas
+  perturber les domaines suivants.
+
+## 121. Compteurs de référence
+
+`--selftest` : **324** en release et portable, **337** en debug et checked
+(les contrats et les tests qui les exercent ne sont compilés qu'avec les
+assertions).

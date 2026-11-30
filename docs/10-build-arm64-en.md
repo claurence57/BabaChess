@@ -128,11 +128,11 @@ The same sources built for both targets were compared:
 | castling 1–3 | 48 / 2,039 / 97,862 | identical |
 | en passant 1–3 | 14 / 191 / 2,812 | identical |
 | `scripts/perft_suite.sh` | 30/30 | 30/30 |
+| `--bench` 9 / 12 / 14 (nodes) | 467,051 / 1,809,934 / 4,767,382 | identical |
 
 The `--selftest` counts are the ones measured at the port's commit (322); the
-suite has gained one check since (`DEVELOPMENT.md` §117) without changing the
-search trees or any perft value.
-| `--bench` 9 / 12 / 14 (nodes) | 467,051 / 1,809,934 / 4,767,382 | identical |
+suite has gained two checks since (`DEVELOPMENT.md` §117 and §120) without
+changing the search trees or any perft value.
 
 Times differ (qemu-user emulates the instruction), **node counts and scores
 must not**: any divergence would be a portability bug, not an acceptable

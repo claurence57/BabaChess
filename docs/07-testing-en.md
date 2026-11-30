@@ -18,7 +18,7 @@ promotion), never a strength improvement.
 Around perft sits an internal battery: bitboard primitives, Zobrist hashing,
 packed move round-trips, FEN validation, search sanity, repetition and SEE.
 One failure must stop everything. BabaChess runs it with `./bin/babachess
---selftest` (323 checks in release/portable, 336 with assertions, non-zero exit
+--selftest` (324 checks in release/portable, 337 with assertions, non-zero exit
 on failure), driven by
 `BBChess.Self_Tests` (one child package per domain, `src/bbchess-self-tests*.adb`)
 and counted by

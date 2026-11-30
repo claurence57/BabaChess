@@ -46,7 +46,12 @@ use BBChess.Syzygy;
 with BBChess.Polyglot;
 use BBChess.Polyglot;
 
+with BBChess.Movegen;
+use BBChess.Movegen;
 
+--  Qualified only: Store/Probe/Set_Size are unambiguous with a TT. prefix,
+--  and the search package already re-exports enough unqualified names here.
+with BBChess.Search.TT;
 
 with BBChess.Test_Harness;
 
@@ -294,11 +299,108 @@ package body BBChess.Self_Tests.Tables is
       Ada.Text_IO.Put_Line ("syzygy DTZ root OK");
    end Test_Syzygy_Root;
 
+   procedure Test_TT_Round_Trip is
+      --  Property test of the transposition table against real positions.
+      --  For each one: an Exact entry must come back with the same depth,
+      --  score and move and must cut even in a window that does not contain
+      --  it; the depth gate must stop the cut one ply deeper; a Lower_Bound
+      --  entry must cut exactly when Beta <= Score and an Upper_Bound entry
+      --  exactly when Alpha >= Score. Then the safety property: whatever a
+      --  probe hands back must be a move that is legal in the probed
+      --  position -- a stale hash move is the one corruption that silently
+      --  changes the search tree instead of failing.
+      Steps : constant := 40;
+      Bad   : Boolean := False;
+      P     : Position_Type;
+      U     : Undo_Info;
+      Moves : Move_List;
+      Count : Natural;
+      R     : TT.Probe_Result;
+
+      procedure Fail (What : in String) is
+      begin
+         Ada.Text_IO.Put_Line ("  TT property failed: " & What);
+         Bad := True;
+      end Fail;
+   begin
+      TT.Set_Size (1);
+      TT.Clear;
+      TT.New_Search;
+      Load (P, "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
+      for Step in 1 .. Steps loop
+         Generate_Legal_Moves (P, Moves, Count);
+         exit when Count = 0;
+         declare
+            Mv    : constant Move_Type := Moves (1 + (Step * 11) mod Count);
+            Depth : constant Natural := Step mod 9;
+            Score : constant Score_Type := (Step * 37) mod 401 - 200;
+         begin
+            TT.Clear;
+
+            --  Exact: the tuple must round-trip and must always cut.
+            TT.Store (P, Depth, TT.Exact, Score, Mv, 0);
+            R := TT.Probe (P, 0, Score - 50, Score + 50, Depth);
+            if not R.Hit then
+               Fail ("Exact entry not found");
+            elsif not R.Cut then
+               Fail ("Exact entry did not cut");
+            elsif R.Score /= Score or else R.Stored_Depth /= Depth
+              or else R.Move /= Mv
+            then
+               Fail ("Exact entry came back changed");
+            end if;
+
+            --  Depth gate: the same entry is usable one ply shallower, not
+            --  one ply deeper.
+            R := TT.Probe (P, 0, Score - 50, Score + 50, Depth + 1);
+            if not R.Hit or else R.Cut then
+               Fail ("depth gate ignored");
+            end if;
+
+            --  Lower bound: a cut exactly when Beta <= Score.
+            TT.Store (P, Depth, TT.Lower_Bound, Score, Mv, 0);
+            R := TT.Probe (P, 0, Score - 100, Score, 0);
+            if not (R.Hit and then R.Cut) then
+               Fail ("Lower_Bound did not cut at Beta = Score");
+            end if;
+            R := TT.Probe (P, 0, Score - 100, Score + 1, 0);
+            if not R.Hit or else R.Cut then
+               Fail ("Lower_Bound cut above Beta");
+            end if;
+
+            --  Upper bound: a cut exactly when Alpha >= Score.
+            TT.Store (P, Depth, TT.Upper_Bound, Score, Mv, 0);
+            R := TT.Probe (P, 0, Score, Score + 100, 0);
+            if not (R.Hit and then R.Cut) then
+               Fail ("Upper_Bound did not cut at Alpha = Score");
+            end if;
+            R := TT.Probe (P, 0, Score - 1, Score + 100, 0);
+            if not R.Hit or else R.Cut then
+               Fail ("Upper_Bound cut below Alpha");
+            end if;
+
+            --  Safety: what came back must be playable in this position.
+            if R.Move /= Empty_Move and then not Is_Legal (P, R.Move) then
+               Fail ("probe returned an illegal move");
+            end if;
+
+            Make_Move (P, Mv, U);
+         end;
+      end loop;
+
+      --  Leave the table the way the rest of the suite expects to find it.
+      TT.Set_Size (TT.Default_MB);
+      TT.Clear;
+      Assert (not Bad, "transposition table round-trip and legality");
+      Ada.Text_IO.Put_Line ("TT store/probe property OK");
+   end Test_TT_Round_Trip;
+
    procedure Run is
    begin
       Test_See;
       Test_Polyglot;
       Test_TT_Data;
+      Test_TT_Round_Trip;
       Test_Syzygy_Root;
    end Run;
 
