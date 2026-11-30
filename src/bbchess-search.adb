@@ -658,6 +658,12 @@ package body BBChess.Search is
    Score_Killer_1     : constant Score_Type :=    1_000_000;
    Score_Killer_2     : constant Score_Type :=      900_000;
 
+   --  MVV-LVA packing: the victim's index is shifted left by Mvv_Lva_Scale and
+   --  the attacker's index subtracted, so a capture scores by victim first and
+   --  by (cheaper) attacker second. The shift must exceed the largest piece
+   --  index, otherwise a higher attacker could outrank a better victim.
+   Mvv_Lva_Scale      : constant := 16;
+
    -- Move ordering score: hash move first, then captures (MVV-LVA), then
    -- promotions, then the killers, then the counter-move (the reply that
    -- refuted the same previous move elsewhere), then quiet moves ordered by
@@ -695,9 +701,9 @@ package body BBChess.Search is
               and then Attacker > Victim
               and then Static_Exchange_Value (Position, Move) < 0
             then
-               return Score_Bad_Capture + Victim * 16 - Attacker;
+               return Score_Bad_Capture + Victim * Mvv_Lva_Scale - Attacker;
             end if;
-            return Score_Good_Capture + Victim * 16 - Attacker;
+            return Score_Good_Capture + Victim * Mvv_Lva_Scale - Attacker;
          end;
       end if;
 

@@ -4115,3 +4115,31 @@ Deux enseignements de mécanique Ada :
   tabulation, pas d'espace en fin de ligne. La table Polyglot (781 valeurs)
   est repliée à trois valeurs par ligne pour que la règle tienne sans liste
   d'exceptions. État : 81 fichiers, 0 écart.
+
+## 118. `Ghost`, `Mvv_Lva_Scale`, `make check`, et une découpe mesurée puis écartée
+
+- **`Squares_Valid` est `Ghost` (`with Ghost, Inline;`).** La postcondition
+  partagée des quatre générateurs n'existe que pour les contrats : la marquer
+  `Ghost` la place dans la vue « assertions » de l'unité, donc hors des
+  binaires compilés avec `-gnatp`. Le `pragma Inline (Squares_Valid)` a dû
+  devenir un aspect sur la même ligne : GNAT refuse un pragma qui référence une
+  entité fantôme depuis du code ordinaire (« ghost entity cannot appear in this
+  context », constaté sur `bbchess-movegen.ads:120`). Limite vérifiée
+  expérimentalement : dans cette configuration, GNAT n'émet plus l'erreur quand
+  l'entité est déjà référencée par une postcondition du même paquet — l'aspect
+  garantit donc l'élimination du code, pas l'interdiction d'appel. Le
+  commentaire dit exactement cela, sans promettre davantage.
+- **`Mvv_Lva_Scale` (16).** Le `Victim * 16 - Attacker` de l'ordonnancement
+  repose sur une largeur de champ implicite : le décalage doit dépasser le plus
+  grand index de pièce, sinon un attaquant plus lourd passerait devant une
+  victime plus belle. La constante nomme les deux sites et l'écart.
+- **`make check`.** Une cible pour les contributeurs et pour la revue :
+  `--selftest` puis `check_docs.py` puis `check_style.py`, exactement les trois
+  portes que la CI exécute en premier.
+- **Découpe `Eval.Breakdown` : mesurée, puis écartée.** L'idée était de sortir
+  le diagnostic d'évaluation (chemin froid) de `bbchess-eval.adb`. Mesure :
+  `Breakdown` fait 25 lignes sur 1 148 ; le reste du traçage est un paramètre
+  `Trace` traversant `Positional_Score` avec une vingtaine de références
+  intercalées dans le calcul des termes. La découpe déplacerait 25 lignes et
+  laisserait les branches en place : gain de lisibilité nul, coût d'un paquet
+  enfant. Écartée, avec le chiffre plutôt qu'avec une intuition.

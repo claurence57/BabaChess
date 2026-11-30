@@ -43,6 +43,7 @@ modes, or `--bench` numbers are meaningless.
 ## Test
 
 ```bash
+make check                    # --selftest + docs parity + style gate
 ./bin/babachess --selftest    # perft 1-5, Zobrist, FEN, search, SEE, protocol
 ./bin/babachess --bench 9     # 8 fixed positions at depth 9 -> nodes/time/knps
 python3 scripts/sym_check.py  # evaluation symmetry, >=3000 positions

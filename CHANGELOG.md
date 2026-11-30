@@ -38,6 +38,10 @@
   façade de 58 lignes plus sept paquets enfants par domaine (Board, Position,
   Eval, Search, Tables, Text, Smp) ; ordre d'exécution et compteurs inchangés
   (322/335), `with`/`use` réduits au strict nécessaire.
+- **`Ghost` et `make check`.** `Squares_Valid` (postcondition partagée des
+  générateurs) est `Ghost` : elle sort des binaires sans assertions. Nouvelle
+  cible `make check` (self-tests + docs + style). Le `* 16` du MVV-LVA est
+  nommé `Mvv_Lva_Scale`.
 - **Test de propriété de l'état incrémental.** Huit positions, 120 coups
   légaux pseudo-aléatoires chacune : clé, matériel et cohérence vérifiés après
   chaque coup, restauration exacte du tuple d'`Undo_Info` après chaque

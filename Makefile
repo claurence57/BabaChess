@@ -144,6 +144,13 @@ debug:
 test: release
 	$(EXE) --selftest
 
+# Everything a patch has to pass before review: the self-test suite plus the
+# two mechanical gates the CI runs first (documentation parity, layout).
+check: release
+	$(EXE) --selftest
+	python3 scripts/check_docs.py
+	python3 scripts/check_style.py
+
 bench: release
 	$(EXE) --bench $(if $(DEPTH),$(DEPTH),9)
 
@@ -166,6 +173,7 @@ help:
 	@echo "  make portable     generic x86-64 (software PEXT)"
 	@echo "  make debug        assertions + all warnings"
 	@echo "  make test         release + --selftest"
+	@echo "  make check        release + --selftest + docs and style gates"
 	@echo "  make bench        release + --bench [DEPTH=n]"
 	@echo "  make info         show the detected CPU / chosen switches"
 	@echo "  make clean        remove obj/ and bin/"

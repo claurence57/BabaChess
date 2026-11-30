@@ -32,10 +32,15 @@ package BBChess.Movegen is
    --  The postcondition every generator shares: the prefix 1 .. Count holds
    --  moves whose squares are valid. Written once so the four generators
    --  cannot drift apart.
+   --  Ghost: the function exists for the contracts only, so it belongs to the
+   --  assertion-level view of the unit and is not compiled into a build made
+   --  with assertions off. Keep it free of side effects and of dependencies
+   --  the contracts would not otherwise need.
    function Squares_Valid (Moves : Move_List; Count : Natural) return Boolean
      is (Count <= Moves'Length
          and then (for all I in 1 .. Count =>
-                      Moves (I).From'Valid and then Moves (I).To'Valid));
+                      Moves (I).From'Valid and then Moves (I).To'Valid))
+     with Ghost, Inline;
 
    procedure Generate_Legal_Moves
      (Position : in Position_Type;
@@ -113,6 +118,5 @@ package BBChess.Movegen is
    pragma Inline (King_In_Check);
    pragma Inline (Is_Attacked);
    pragma Inline (Pin_Mask);
-   pragma Inline (Squares_Valid);
 
 end BBChess.Movegen;
