@@ -91,12 +91,15 @@ ci-dessous restent la référence.
 |---|---|---|
 | **release** | `-gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
 | **checked** | `-gnat2012 -gnata -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
-| **portable** | `-gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data` | `-O3` |
+| **portable** | `-gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -march=x86-64` | `-O3 -march=x86-64` |
 | **debug** | `-gnat2012 -gnata -g -gnatep=../src/prep.data` | `-O0 -g` |
 
-Chaque mode reçoit en plus `$(BABA_ARCH_FLAGS)` (externe, vide par défaut), que
-le Makefile utilise pour ajouter le commutateur ISA du CPU (`-march=x86-64-v3`,
-`-march=native`, …).
+`release`, `checked` et `debug` reçoivent en plus `$(BABA_ARCH_FLAGS)` (externe,
+vide par défaut), que le Makefile utilise pour ajouter le commutateur ISA du CPU
+(`-march=x86-64-v3`, `-march=native`, …). **`portable` jamais** : le Makefile ne
+lui passe aucun commutateur d'architecture, et le fichier de projet ignore
+`Arch_Switches` dans ce mode, donc `make portable ARCH=v3` ne peut pas glisser
+un commutateur ISA de l'hôte dans un binaire destiné à d'autres machines.
 
 - `-gnatep=../src/prep.data` + `-gnateDREL` : **préprocesseur intégré** GNAT.
   `prep.data` ouvre la session avec `* -u` (symboles indéfinis = faux) ; `REL`
@@ -113,9 +116,16 @@ le Makefile utilise pour ajouter le commutateur ISA du CPU (`-march=x86-64-v3`,
   contrôles d'exécution (`-gnata`, sans `-gnatp`). Mesuré **≈ 11 % plus lent**
   que `release` (`--bench 11`, médiane), nœuds **identiques**. C'est le mode des
   **campagnes SPRT longues** ; `release` reste le mode de distribution.
-- **portable** retire `-mpopcnt/-mbmi/-mbmi2/-flto` et laisse `REL` indéfini :
-  tourne sur **tout x86-64**, avec le repli logiciel PEXT de `bbchess-bits.c`
-  (≈ 25 % plus lent). C'est le mode à distribuer pour un CPU ancien.
+- **portable** retire `-mpopcnt/-mbmi/-mbmi2/-flto`, laisse `REL` indéfini et
+  compile pour la **base de la famille de cible**, écrite `-march=x86-64` (GCC
+  n'a pas de `-march=generic` : « generic » n'est qu'un CPU pour `-mtune`, et
+  `-mtune=generic` est déjà le défaut). Tourne sur **tout x86-64**, avec le
+  repli logiciel PEXT de `bbchess-bits.c` (≈ 25 % plus lent) ; c'est le mode à
+  distribuer pour un CPU ancien.
+  La vérification est mécanique : `objdump -d bin/babachess | grep -E
+  '\b(popcnt|pext|pdep|shlx|shrx|andn|blsr|vpxor|vpermd)\b'` ne doit rien
+  trouver dans un binaire portable, et en trouve beaucoup dans un binaire
+  release sur un hôte AVX2.
 - **Piège** : tous les modes partagent `obj/`. Après une construction d'un
   autre mode, faire `rm -rf obj` avant de rebâtir (et ne jamais comparer
   `--bench` entre deux modes sans rebuild propre).

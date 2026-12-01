@@ -29,6 +29,12 @@ project BabaChess is
    --  Empty by default: a plain "gprbuild -P babachess.gpr" is unchanged.
    Arch_Switches := External_As_List ("BABA_ARCH_FLAGS", " ");
 
+   --  The baseline of the target family, i.e. what any x86-64 CPU can run.
+   --  GCC has no -march=generic ("generic" is an -mtune CPU only, and
+   --  -mtune=generic is already the default): the baseline is spelled
+   --  -march=x86-64. It is what the portable mode compiles for.
+   Baseline_Switch := ("-march=x86-64");
+
    package Builder is
       for Default_Switches ("ada") use ("-g");
       for Executable ("babachess.adb") use "babachess";
@@ -65,13 +71,16 @@ project BabaChess is
                "-gnatep=../src/prep.data", "-gnateDASSERTS") & Arch_Switches;
             for Switches ("c") use ("-O0", "-g") & Arch_Switches;
          when "portable" =>
-            --  No -mpopcnt/-mbmi/-mbmi2 and no Arch_Switches: runs on any
-            --  x86-64 CPU, using the software PEXT fallback in bbchess-bits.c
-            --  (~25% slower).
+            --  The generic build: the x86-64 baseline only, never the host. No
+            --  -mpopcnt/-mbmi/-mbmi2, no -flto, no Arch_Switches (the host
+            --  detection the Makefile passes), and an explicit -march baseline
+            --  so the result does not depend on the compiler's default. The
+            --  software PEXT fallback in bbchess-bits.c is used instead
+            --  (~25% slower than the BMI2 release).
             for Switches ("ada") use
               ("-gnat2012", "-gnatp", "-gnatN", "-O3", "-gnatf",
-               "-gnatep=../src/prep.data");
-            for Switches ("c") use ("-O3");
+               "-gnatep=../src/prep.data") & Baseline_Switch;
+            for Switches ("c") use ("-O3") & Baseline_Switch;
          when "checked" =>
             --  "release" speed (-O3, -gnatN, -flto) with the run-time checks
             --  kept ON (-gnata, no -gnatp): assertions, range and index
