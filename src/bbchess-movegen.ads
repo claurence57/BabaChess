@@ -36,8 +36,8 @@ package BBChess.Movegen is
      with Post => Count <= Moves'Length
                   and then
                     (for all I in 1 .. Count =>
-                       Moves (I).From in Square_Type
-                       and then Moves (I).To in Square_Type);
+                       Moves (I).From'Valid
+                       and then Moves (I).To'Valid);
    -- Fill Moves (1..Count) with every legal move of the side to move.
    -- The squares of each move are in 0..63 by their own type; stating it
    -- here documents the generator's output domain (the exhaustive "every
@@ -52,8 +52,8 @@ package BBChess.Movegen is
      with Post => Count <= Moves'Length
                   and then
                     (for all I in 1 .. Count =>
-                       Moves (I).From in Square_Type
-                       and then Moves (I).To in Square_Type);
+                       Moves (I).From'Valid
+                       and then Moves (I).To'Valid);
    -- Same, also reporting whether the side to move is in check (computed
    -- anyway by the generator, so this avoids a second check test).
 
@@ -64,8 +64,8 @@ package BBChess.Movegen is
      with Post => Count <= Moves'Length
                   and then
                     (for all I in 1 .. Count =>
-                       Moves (I).From in Square_Type
-                       and then Moves (I).To in Square_Type);
+                       Moves (I).From'Valid
+                       and then Moves (I).To'Valid);
    -- Fill Moves with the legal tactical moves only (captures, en passant,
    -- promotions). Cheaper than the full generator: used by quiescence.
 
@@ -77,8 +77,8 @@ package BBChess.Movegen is
      with Post => Count <= Moves'Length
                   and then
                     (for all I in 1 .. Count =>
-                       Moves (I).From in Square_Type
-                       and then Moves (I).To in Square_Type);
+                       Moves (I).From'Valid
+                       and then Moves (I).To'Valid);
    -- Same, but the caller asserts the side to move is not in check, so the
    -- generator skips the check-detection lookup. Callers must have actually
    -- established it (an incorrect guess would generate illegal evasions).
