@@ -91,12 +91,15 @@ below remain the reference.
 |---|---|---|
 | **release** | `-gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
 | **checked** | `-gnat2012 -gnata -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
-| **portable** | `-gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data` | `-O3` |
+| **portable** | `-gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -march=x86-64` | `-O3 -march=x86-64` |
 | **debug** | `-gnat2012 -gnata -g -gnatep=../src/prep.data` | `-O0 -g` |
 
-Each mode additionally receives `$(BABA_ARCH_FLAGS)` (external, empty by
-default), which the Makefile uses to add the CPU ISA switch (`-march=x86-64-v3`,
-`-march=native`, …).
+`release`, `checked` and `debug` additionally receive `$(BABA_ARCH_FLAGS)`
+(external, empty by default), which the Makefile uses to add the CPU ISA switch
+(`-march=x86-64-v3`, `-march=native`, …). **`portable` never does**: the
+Makefile passes it the target family only, and the project file ignores
+`Arch_Switches` in that mode, so `make portable ARCH=v3` cannot smuggle a host
+ISA switch into a binary meant for other machines.
 
 - `-gnatep=../src/prep.data` + `-gnateDREL`: GNAT's **integrated preprocessor**.
   `prep.data` opens the session with `* -u` (undefined symbols = false); `REL`
@@ -113,9 +116,16 @@ default), which the Makefile uses to add the CPU ISA switch (`-march=x86-64-v3`,
   run-time checks (`-gnata`, without `-gnatp`). Measured **≈ 11% slower**
   than `release` (`--bench 11`, median), nodes **identical**. It is the mode for
   **long SPRT campaigns**; `release` remains the distribution mode.
-- **portable** removes `-mpopcnt/-mbmi/-mbmi2/-flto` and leaves `REL` undefined:
-  it runs on **any x86-64**, with the software PEXT fallback of `bbchess-bits.c`
-  (≈ 25% slower). It is the mode to distribute for an older CPU.
+- **portable** removes `-mpopcnt/-mbmi/-mbmi2/-flto`, leaves `REL` undefined
+  and compiles for the **baseline of the target family**, spelled
+  `-march=x86-64` (GCC has no `-march=generic`: "generic" is an `-mtune` CPU
+  only, and `-mtune=generic` is already the default). It runs on **any
+  x86-64**, with the software PEXT fallback of `bbchess-bits.c` (≈ 25% slower),
+  and is the mode to distribute for an older CPU. On AArch64 the same mode
+  compiles with `-march=armv8-a`.
+  Verification is mechanical: `objdump -d bin/babachess | grep -E
+  '\b(popcnt|pext|pdep|shlx|shrx|andn|blsr|vpxor|vpermd)\b'` must find nothing
+  in a portable build and finds plenty in a release build on an AVX2 host.
 - **Gotcha**: all modes share `obj/`. After building another mode, run
   `rm -rf obj` before rebuilding (and never compare
   `--bench` between two modes without a clean rebuild).

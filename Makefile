@@ -104,13 +104,16 @@ else
   endif
 endif
 
-ARCH_OPT := $(if $(strip $(ARCH_FLAGS)),-XBABA_ARCH_FLAGS=$(ARCH_FLAGS),) -XBABA_TARGET=$(TARGET)
+# The portable build is generic by definition: it gets the target family and
+# nothing else, so `make portable ARCH=v3` cannot smuggle a host ISA switch in.
+ARCH_OPT      := $(if $(strip $(ARCH_FLAGS)),-XBABA_ARCH_FLAGS=$(ARCH_FLAGS),) -XBABA_TARGET=$(TARGET)
+ARCH_OPT_BASE := -XBABA_TARGET=$(TARGET)
 
 # Build from a clean obj/: gprbuild resolves -gnatep relative to the object
 # directory and the mode switches differ, so a shared obj/ would be unsound.
 define do_build
 	rm -rf $(OBJ_DIR)
-	$(GPRBUILD) -P $(GPR) -XMode=$(1) $(ARCH_OPT)
+	$(GPRBUILD) -P $(GPR) -XMode=$(1) $(2)
 endef
 
 .PHONY: all release checked portable debug test bench info clean help
@@ -119,12 +122,12 @@ all: release
 
 release:
 	@echo "== BabaChess release ($(ARCH_SEL)$(if $(ARCH_FLAGS), : $(ARCH_FLAGS))) =="
-	$(call do_build,release)
+	$(call do_build,release,$(ARCH_OPT))
 	@echo "   -> $(EXE)"
 
 checked:
 	@echo "== BabaChess checked (release + runtime checks; use for SPRT) =="
-	$(call do_build,checked)
+	$(call do_build,checked,$(ARCH_OPT))
 	@echo "   -> $(EXE)"
 
 portable:
@@ -133,12 +136,12 @@ ifeq ($(TARGET),aarch64)
 else
 	@echo "== BabaChess portable (generic x86-64) =="
 endif
-	$(call do_build,portable)
+	$(call do_build,portable,$(ARCH_OPT_BASE))
 	@echo "   -> $(EXE)"
 
 debug:
 	@echo "== BabaChess debug (assertions + warnings) =="
-	$(call do_build,debug)
+	$(call do_build,debug,$(ARCH_OPT))
 	@echo "   -> $(EXE)"
 
 test: release

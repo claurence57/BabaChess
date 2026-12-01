@@ -46,13 +46,21 @@ project BabaChess is
    ISA_Switches := ();
    Pext_Switch  := ();
 
+   --  The baseline of the target family, i.e. what any CPU of that family can
+   --  run. GCC has no -march=generic for x86 (“generic” is an -mtune CPU
+   --  only, and -mtune=generic is already the default): the portable baseline
+   --  is spelled -march=x86-64. On AArch64 it is the v8-A baseline.
+   Baseline_Switch := ("-march=x86-64");
+
    case Target is
       when "aarch64" | "arm64" =>
          ISA_Switches := ();
          Pext_Switch  := ();
+         Baseline_Switch := ("-march=armv8-a");
       when others =>
          ISA_Switches := ("-mpopcnt", "-mbmi", "-mbmi2");
          Pext_Switch  := ("-gnateDREL");
+         Baseline_Switch := ("-march=x86-64");
    end case;
 
    package Builder is
@@ -92,13 +100,16 @@ project BabaChess is
                "-gnatep=../src/prep.data", "-gnateDASSERTS") & Arch_Switches;
             for Switches ("c") use ("-O0", "-g") & Arch_Switches;
          when "portable" =>
-            --  No -mpopcnt/-mbmi/-mbmi2 and no Arch_Switches: runs on any
-            --  x86-64 CPU, using the software PEXT fallback in bbchess-bits.c
-            --  (~25% slower).
+            --  The generic build: the baseline of the target family only, never
+            --  the host. No -mpopcnt/-mbmi/-mbmi2, no Arch_Switches (the host
+            --  detection the Makefile passes), and an explicit -march baseline
+            --  so the result does not depend on the compiler's default. The
+            --  software PEXT fallback in bbchess-bits.c is used instead
+            --  (~25% slower than the BMI2 release).
             for Switches ("ada") use
               ("-gnat2012", "-gnatp", "-gnatN", "-O3", "-gnatf",
-               "-gnatep=../src/prep.data");
-            for Switches ("c") use ("-O3");
+               "-gnatep=../src/prep.data") & Baseline_Switch;
+            for Switches ("c") use ("-O3") & Baseline_Switch;
          when "checked" =>
             --  "release" speed (-O3, -gnatN, -flto) with the run-time checks
             --  kept ON (-gnata, no -gnatp): assertions, range and index
