@@ -92,10 +92,9 @@ project BabaChess is
                "-gnatep=../src/prep.data", "-gnateDASSERTS") & Arch_Switches;
             for Switches ("c") use ("-O0", "-g") & Arch_Switches;
          when "portable" =>
-            --  No ISA switches (including Arch_Switches): runs on any CPU of
-            --  the target, using the software PEXT fallback in bbchess-bits.c
-            --  (~25% slower). On AArch64 this is the same code path as
-            --  "release".
+            --  No -mpopcnt/-mbmi/-mbmi2 and no Arch_Switches: runs on any
+            --  x86-64 CPU, using the software PEXT fallback in bbchess-bits.c
+            --  (~25% slower).
             for Switches ("ada") use
               ("-gnat2012", "-gnatp", "-gnatN", "-O3", "-gnatf",
                "-gnatep=../src/prep.data");
