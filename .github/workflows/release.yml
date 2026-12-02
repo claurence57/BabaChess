@@ -88,6 +88,13 @@ jobs:
       - name: Self-test
         run: ./bin/babachess --selftest
 
+      # The asset is labelled by what the engine requires, not by what the
+      # runner supports: 'portable' must be the x86-64 baseline, 'bmi2' must
+      # stop at POPCNT+BMI1/BMI2. A missing -march baseline once shipped
+      # binaries full of AVX-512 that died with SIGILL on older CPUs.
+      - name: Check the ISA of the built binary
+        run: python3 scripts/check_isa.py ./bin/babachess ${{ matrix.label }}
+
       - name: Confirm no GNAT runtime dependency
         run: |
           ldd bin/babachess | tee /tmp/ldd.txt

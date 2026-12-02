@@ -65,6 +65,9 @@ jobs:
           rm -rf obj
           gprbuild -P babachess.gpr -XMode=portable
 
+      - name: Check the ISA of the portable build
+        run: python3 scripts/check_isa.py ./bin/babachess portable
+
       - name: Self-test (portable)
         run: ./bin/babachess --selftest
 
