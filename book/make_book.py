@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Generate a Polyglot opening book for BabaChess.
+
+Two sources, one output format. Only the first is implemented; the second is
+the engine policy and is deliberately left open until its margin has been
+measured (see book/README.md).
+
+  --from-pgn FILE   Games, filtered and weighted by frequency. Keeps the moves
+                    of games whose side-to-move did not lose, drops positions
+                    seen in fewer than --min-games games, stops at --max-ply.
+  --from-seeds      Seeds + engine evaluation: for every position reachable
+                    from the seeds, keep the moves within --margin centipawns
+                    of the best and weight them by that margin. NOT IMPLEMENTED.
+
+Entries are written sorted by key, one per (position, move), weight scaled to
+the 16-bit field. The result is validated by book/check_book.py before anyone
+should ship it.
+
+Usage:
+    python3 book/make_book.py --from-pgn games.pgn --out books/book.bin --max-ply 12
+"""
+
+from __future__ import annotations
+
+import argparse
+import struct
+import sys
+from collections import Counter
+from pathlib import Path
+
+import chess
+import chess.polyglot
+import chess.pgn
+
+ENTRY = struct.Struct(">QHHI")
+MAX_WEIGHT = 65535
+
+
+def polyglot_move(board: chess.Board, move: chess.Move) -> int:
+    """Encode a move the way Polyglot does: 6 bits destination, 6 bits origin,
+    3 bits promotion (1=knight .. 4=queen). The format has no piece field."""
+    promotion = {None: 0, chess.KNIGHT: 1, chess.BISHOP: 2,
+                 chess.ROOK: 3, chess.QUEEN: 4}[move.promotion]
+    return (promotion << 12) | (move.from_square << 6) | move.to_square
+
+
+def from_pgn(path: str, max_ply: int, min_games: int) -> Counter:
+    """Count (position key, move) occurrences over games the mover did not lose."""
+    counts: Counter = Counter()
+    games = positions = 0
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        while True:
+            game = chess.pgn.read_game(handle)
+            if game is None:
+                break
+            games += 1
+            result = game.headers.get("Result", "*")
+            board = game.board()
+            for ply, move in enumerate(game.mainline_moves()):
+                if ply >= max_ply:
+                    break
+                positions += 1
+                mover = board.turn
+                lost = (result == "1-0" and mover == chess.BLACK) or \
+                       (result == "0-1" and mover == chess.WHITE)
+                if not lost and board.is_legal(move):
+                    counts[(chess.polyglot.zobrist_hash(board),
+                            polyglot_move(board, move))] += 1
+                board.push(move)
+    print(f"pgn       : {games} game(s), {positions} position(s) read")
+    return counts
+
+
+def write_book(counts: Counter, out: str, min_games: int) -> int:
+    """Write the counts as a sorted .bin; drop entries seen fewer than
+    min_games times (a single odd game is not a book line)."""
+    kept = [(key, move, weight) for (key, move), weight in counts.items()
+            if weight >= min_games]
+    kept.sort(key=lambda item: (item[0], item[1]))
+    scale = max((weight for _, _, weight in kept), default=1)
+    factor = min(1.0, MAX_WEIGHT / scale) if scale > MAX_WEIGHT else 1.0
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "wb") as handle:
+        for key, move, weight in kept:
+            handle.write(ENTRY.pack(key, move, max(1, int(weight * factor)), 0))
+    print(f"book      : {out} ({len(kept)} entries from {len(counts)} candidates)")
+    return len(kept)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Generate a Polyglot opening book for BabaChess")
+    parser.add_argument("--from-pgn", metavar="FILE")
+    parser.add_argument("--from-seeds", action="store_true")
+    parser.add_argument("--out", default="books/book.bin")
+    parser.add_argument("--max-ply", type=int, default=12)
+    parser.add_argument("--min-games", type=int, default=2)
+    parser.add_argument("--margin", type=int, default=30,
+                        help="centipawns, for the (unimplemented) seeds policy")
+    args = parser.parse_args()
+
+    if args.from_seeds:
+        print("error: the seeds+evaluation policy is not implemented yet.\n"
+              "  It needs a measured centipawn margin and a fixed depth; see\n"
+              "  book/README.md, 'Two sources, one generator interface'.",
+              file=sys.stderr)
+        return 2
+    if not args.from_pgn:
+        parser.print_usage()
+        print("error: give --from-pgn FILE (or --from-seeds once implemented)",
+              file=sys.stderr)
+        return 2
+
+    if not Path(args.from_pgn).is_file():
+        print(f"error: {args.from_pgn} not found", file=sys.stderr)
+        return 1
+
+    counts = from_pgn(args.from_pgn, args.max_ply, args.min_games)
+    if not counts:
+        print("error: no move was kept -- check the PGN and --max-ply",
+              file=sys.stderr)
+        return 1
+    entries = write_book(counts, args.out, args.min_games)
+    print("next      : python3 book/check_book.py", args.out)
+    return 0 if entries else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

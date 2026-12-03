@@ -116,7 +116,7 @@ define do_build
 	$(GPRBUILD) -P $(GPR) -XMode=$(1) $(2)
 endef
 
-.PHONY: all release checked portable debug test bench info clean help
+.PHONY: all release checked portable debug test bench book book-check book-report info clean help
 
 all: release
 
@@ -146,6 +146,21 @@ debug:
 
 test: release
 	$(EXE) --selftest
+
+# --- Opening book (book/ sub-project) ------------------------------------
+# The book is a generated artifact: books/book.bin is not committed. These
+# targets need python-chess (the project venv has it).
+PYTHON ?= python3
+BOOK   ?= books/book.bin
+
+book:
+	$(PYTHON) book/make_book.py $(BOOK_ARGS) --out $(BOOK)
+
+book-check:
+	$(PYTHON) book/check_book.py $(BOOK) --seeds book/seeds.epd $(BOOK_CHECK_ARGS)
+
+book-report:
+	$(PYTHON) book/report.py $(BOOK) --seeds book/seeds.epd $(BOOK_REPORT_ARGS)
 
 # Everything a patch has to pass before review: the self-test suite plus the
 # two mechanical gates the CI runs first (documentation parity, layout).
@@ -178,6 +193,9 @@ help:
 	@echo "  make test         release + --selftest"
 	@echo "  make check        release + --selftest + docs and style gates"
 	@echo "  make bench        release + --bench [DEPTH=n]"
+	@echo "  make book         generate books/book.bin (BOOK_ARGS=--from-pgn FILE)"
+	@echo "  make book-check   validate the book (structure + legality)"
+	@echo "  make book-report  depth, branching and diversity report"
 	@echo "  make info         show the detected CPU / chosen switches"
 	@echo "  make clean        remove obj/ and bin/"
 	@echo ""

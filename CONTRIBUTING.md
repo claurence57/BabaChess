@@ -52,6 +52,19 @@ python3 scripts/sym_check.py  # evaluation symmetry, >=3000 positions
 CI builds `debug` with warnings as errors (`-gnatwe`), then `release`,
 `portable` and `checked`, and runs `--selftest` on each.
 
+## Opening book (`book/`)
+
+The Polyglot book is a generated artifact, and its tooling lives in `book/`
+(see `book/README.md`). It needs `python-chess` (the project venv):
+
+```bash
+make book BOOK_ARGS="--from-pgn games.pgn"   # generate books/book.bin
+make book-check                             # structure + legality of every reachable move
+make book-report                            # depth, branching, diversity
+```
+
+Never commit `books/book.bin`; the release workflow embeds it in the archives.
+
 ## Measure strength (SPRT)
 
 `scripts/sprt.sh` runs a sequential test between two binaries over a balanced

@@ -1,0 +1,90 @@
+# `book/` — the opening book sub-project
+
+A Polyglot `.bin` opening book for BabaChess, and the tooling that keeps it
+honest. This is a **data and tooling** sub-project: nothing here is part of the
+engine build, nothing here is on the search's hot path. The engine reads the
+result through `BBChess.Polyglot`, which already revalidates every move it
+takes from a book.
+
+## Why a sub-project inside the engine repository
+
+The book is a *derivative of the engine*: its quality depends on BabaChess's
+evaluation at the commit that produced it. Keeping it here answers "which engine
+made this book?" with a commit hash instead of a free-text field, and it lets
+the engine itself be the final judge of what the book contains.
+
+## Layout
+
+| File | Role |
+|---|---|
+| `seeds.epd` | the positions the book is generated from and checked against |
+| `booklib.py` | shared: parse the file, walk it, check structure and legality |
+| `make_book.py` | generator (PGN source implemented; seeds+eval source pending) |
+| `check_book.py` | validator: structure, then legality of every reachable move |
+| `report.py` | depth/branching/diversity report — for measurement, not Elo |
+
+## The format, in one paragraph
+
+A Polyglot book is a flat file of 16-byte, big-endian records:
+`key` (uint64, the Polyglot Zobrist hash of the position), `move` (uint16:
+6 bits destination, 6 bits origin, 3 bits promotion, 3 bits moving piece),
+`weight` (uint16) and `learn` (uint32, unused by the engine). Entries are sorted
+by key; several entries may share a key, one per book move, and `Probe` picks
+one with probability proportional to the weight.
+
+## Rules the tooling enforces
+
+1. **Structure**: size a multiple of 16, keys non-decreasing, move fields inside
+   their bit widths.
+2. **Legality** — the one defect that breaks an engine silently: for every
+   position reachable from a seed, each entry's move must be legal there, and
+   its encoded piece must be the piece that actually stands on the origin
+   square. A book that fails this is refused.
+3. **Depth**: the engine stops probing after `Book_Max_Ply` (16) plies; the
+   report shows how much of the book is actually reachable and how deep.
+
+## Commands
+
+```bash
+make book                             # generate books/book.bin
+make book-check                       # validate it (structure + legality)
+make book-report                      # depth, branching, diversity
+
+# or directly
+python3 book/check_book.py books/book.bin --seeds book/seeds.epd
+python3 book/make_book.py --from-pgn games.pgn --out books/book.bin --max-ply 12
+python3 book/report.py books/book.bin --seeds book/seeds.epd --samples 200
+```
+
+Requires `python-chess` (the project venv: `~/.venvs/chess`).
+
+## Two sources, one generator interface
+
+- **PGN** (`--from-pgn`) — implemented. Keeps the moves of games whose
+  side-to-move did not lose, up to `--max-ply`, weights by frequency, drops
+  positions seen in fewer than `--min-games` games. This is the "human openings"
+  policy: sound, but it inherits the style of whoever played the games.
+- **Seeds + evaluation** (`--from-seeds`) — **not implemented yet**. The
+  intended policy: for every position reached from `seeds.epd`, evaluate the
+  candidate moves at a fixed depth and keep those within a centipawn margin of
+  the best, weighted by that margin. This is the "engine policy": it cannot
+  encode a line the engine itself believes is bad, and it is the one to prefer
+  once the margin and depth have been measured.
+
+The choice between them is a measurement decision, not a taste decision: the
+report gives diversity, and the honest test of a book is a diversity plus
+soundness check, never an Elo claim — SPRT neutralises the book on both sides.
+
+## Licensing
+
+A book generated from our own games or from our own analysis is ours (GPL-3.0+,
+like the engine). The CC0 Lichess book fetched by `scripts/fetch_book.sh` can
+stay as a comparison baseline; if it is ever shipped, `NOTICE.md` keeps its
+attribution. Never feed the generator a PGN set whose licence forbids
+redistribution.
+
+## Status
+
+Scaffolding and the validator are in place; the seeds+eval generator is the
+next step. `books/book.bin` is a generated artifact: it is **not** committed
+(see `.gitignore`), and the release workflow embeds it in the archives.
