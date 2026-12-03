@@ -5,7 +5,7 @@ et de combien ? ». La recherche l'appelle à chaque feuille, donc sa qualité
 oriente tout le jeu. Ce chapitre part du matériel et ajoute les ingrédients de
 l'évaluation positionnelle : échelle, valeurs, tables pièce-case, phase, termes, échellisation
 des nulles, symétrie, évaluation paresseuse et réglage automatique. BabaChess,
-moteur bitboard en Ada 2012, sert d'exemple : évaluation faite à la main, sans
+moteur bitboard en Ada 2022, sert d'exemple : évaluation faite à la main, sans
 NNUE, réglée par Texel.
 
 ## 3.1 Du matériel au positionnel

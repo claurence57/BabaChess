@@ -5,7 +5,7 @@
 **BabaChess** is a **fork of [AdaChess](https://github.com/adachess/AdaChess)**.
 
 It is derived from AdaChess's **bitboard** engine (referred to as **BB** in the
-AdaChess sources and journals): the Ada 2012 sources under `src/` (packages
+AdaChess sources and journals): the Ada 2022 sources under `src/` (packages
 `BBChess.*`), the C shim `src/bbchess-bits.c`, the vendored Fathom probe
 `src/fathom/`, the measurement scripts under `scripts/`, the opening suite
 `openings/openings.epd`, the diagnostic bench `bench/diag.tsv`, and the

@@ -201,7 +201,7 @@ package body BBChess.Fen is
    --  the move generator trusts them and does not re-check the rook.
    function Parse_Castling (Text : in String) return Castle_Rights_Type is
       Value  : constant String := Field_Required (Text, 3, "castling");
-      Rights : Castle_Rights_Type := (others => (others => False));
+      Rights : Castle_Rights_Type := [others => [others => False]];
    begin
       if Value = "-" then
          return Rights;

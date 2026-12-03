@@ -8,7 +8,7 @@
 
 This guide explains, in a **general and pedagogical** way, how a chess engine is
 developed: the concepts, the components and the trade-offs. It uses
-**BabaChess** (a bitboard engine in Ada 2012) as a concrete example, with
+**BabaChess** (a bitboard engine in Ada 2022) as a concrete example, with
 pointers to the code (`src/`) and to the technical documentation (`src/doc/`).
 
 It does **not** describe the project's history or development steps: those are

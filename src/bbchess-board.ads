@@ -32,7 +32,7 @@ package BBChess.Board is
    --  aggregate avoids elaboration code and any package-elaboration ordering.
    type Bit_Table_Type is array (Square_Type) of Bitboard;
    Bit : constant Bit_Table_Type :=
-     (0 => 16#0000000000000001#, 1 => 16#0000000000000002#,
+     [0 => 16#0000000000000001#, 1 => 16#0000000000000002#,
       2 => 16#0000000000000004#, 3 => 16#0000000000000008#,
       4 => 16#0000000000000010#, 5 => 16#0000000000000020#,
       6 => 16#0000000000000040#, 7 => 16#0000000000000080#,
@@ -63,7 +63,7 @@ package BBChess.Board is
       56 => 16#0100000000000000#, 57 => 16#0200000000000000#,
       58 => 16#0400000000000000#, 59 => 16#0800000000000000#,
       60 => 16#1000000000000000#, 61 => 16#2000000000000000#,
-      62 => 16#4000000000000000#, 63 => 16#8000000000000000#);
+      62 => 16#4000000000000000#, 63 => 16#8000000000000000#];
 
    --  A distinct bounded type admits either no square or a real board square.
    --  Keeping Ep_None outside Square_Type preserves the existing layout and
@@ -93,7 +93,7 @@ package BBChess.Board is
       record
          Board       : Board_State;
          Side        : Color_Type := White;
-         Castle      : Castle_Rights_Type := (others => (others => False));
+         Castle      : Castle_Rights_Type := [others => [others => False]];
          En_Passant  : En_Passant_Type := Ep_None;
          Derived     : Derived_State;
       end record;
@@ -245,10 +245,10 @@ private
 
    type Board_State is
       record
-         Pieces    : Piece_Board_Array := (others => 0);
+         Pieces    : Piece_Board_Array := [others => 0];
          All_Occ   : Bitboard := 0;
-         Color_Occ : Color_Board_Array := (others => 0);
-         Squares   : Square_Piece_Array := (others => White_Pawn);
+         Color_Occ : Color_Board_Array := [others => 0];
+         Squares   : Square_Piece_Array := [others => White_Pawn];
       end record;
 
    --  The derived state, private on purpose (see the spec comments): the

@@ -6,8 +6,14 @@
 > `bin_bb/adachess_bb`). In BabaChess the sources now live in `src/` and the
 > engine builds as `babachess.gpr` → `bin/babachess`; see `NOTICE.md`.
 
-## Unreleased — nettoyage des sources et contrats Ada 2012
+## Unreleased — norme Ada 2022, nettoyage des sources et contrats
 
+- **Norme Ada 2022.** Les quatre modes de `babachess.gpr` passent de
+  `-gnat2012` à `-gnat2022` (GNAT 13 minimum). Seul changement de code exigé :
+  les 179 agrégats de tableau écrits `(...)`, obsolètes en 2022 (`-gnatwj`),
+  passent en `[...]` dans 21 fichiers. Preuve de neutralité : self-tests
+  324/324 et 337/337, `--bench` identique au nœud près (467 051 / 1 809 934 /
+  4 767 382) et trace de surface UCI byte-identique au binaire Ada 2012.
 - **Commentaires : l'archéologie sort du code.** Les commentaires qui
   racontaient l'état antérieur (« previous arithmetic », « used to be parsed »,
   « the old scheme ») sont réécrits en énoncé du mécanisme ou de la garantie ;

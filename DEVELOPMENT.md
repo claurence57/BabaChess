@@ -4188,3 +4188,46 @@ Deux enseignements de mécanique Ada :
 `--selftest` : **324** en release et portable, **337** en debug et checked
 (les contrats et les tests qui les exercent ne sont compilés qu'avec les
 assertions).
+
+## 122. Passage à Ada 2022
+
+Le commutateur de norme passe de `-gnat2012` à `-gnat2022` dans les quatre
+modes de `babachess.gpr`. Chaîne : **GNAT 13.3.0** (13.2 en CI), qui implémente
+la norme ; aucun code n'est modifié pour la sémantique.
+
+- **Aucune collision d'identifiant** : `parallel` n'apparaît que dans deux
+  commentaires (« parallel search threads », « Parallel bit extract »), jamais
+  comme nom déclaré ; rien à renommer.
+- **179 agrégats de tableau en `(...)`** signalés par `-gnatwj` (« array
+  aggregate using () is an obsolescent syntax, use [] instead ») dans 21
+  fichiers : `eval-tables.ads` 68, `search.adb` 32, `self_tests-eval.adb` 16,
+  `attacks.ads` 16, `eval.adb` 11, `board.ads` 6, le reste ponctuel. Conversion
+  mécanique `(` → `[` appariée (le scanner saute chaînes, caractères et
+  commentaires ; les agrégats imbriqués sont traités de l'intérieur vers
+  l'extérieur), puis recompilation : plus un seul avertissement. Ce sont les
+  tables PST taperées, la table de clés Zobrist, les listes de coups de test et
+  les agrégats `(others => ...)` qui étaient concernés — syntaxe seule, portée
+  et valeurs inchangées.
+- **Aucun autre avertissement nouveau** : `debug` avec `-gnatwe` sur `obj/`
+  nettoyé compile les 65 fichiers sans un mot.
+
+Preuves de neutralité, binaire Ada 2022 contre binaire Ada 2012 :
+
+- self-tests **324/324** en release et portable, **337/337** en debug et
+  checked ;
+- `--bench` : **467 051 / 1 809 934 / 4 767 382** nœuds aux profondeurs 9, 12 et
+  14 — identiques à l'octet de nœud près ;
+- **trace de surface byte-identique** (467 lignes) : `--version`, handshake
+  `uci` complet, deux recherches à profondeur 9 avec livre neutralisé (toutes
+  les lignes `info depth 9 currmove`, le score, la PV et le `bestmove`),
+  `--eval-fens` sur six positions et `--dump-params`, après retrait des seuls
+  champs de temps (`time`, `nps`, `hashfull`).
+
+Le `'Image` étendu n'a donc rien déplacé de visible : le formatage du protocole
+reste construit à la main, et c'est l'étape suivante qui introduira `Put_Image`
+— hors de la sortie UCI, pour le debug et les logs.
+
+Documentation mise à jour : `README`/`README-fr`, `CONTRIBUTING` (les deux),
+`src/doc/README-*`, `src/doc/build-and-cpu-*` (les quatre lignes de
+commutateurs), `docs/10-build-arm64-*` et le cross-build de la CI portent
+`-gnat2022` ; prérequis annoncé : **GNAT 13 ou plus récent**.

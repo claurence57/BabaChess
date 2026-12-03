@@ -189,7 +189,7 @@ package body BBChess.Protocol.Self_Tests is
       --  Same layout as the "eval" rows, so an assertion cannot drift with an
       --  off-by-one in the padding.
       function Row (Label : in String; Value : in String) return String is
-        (Label & (1 .. Natural'Max (0, 22 - Label'Length) => ' ') & Value);
+        (Label & [1 .. Natural'Max (0, 22 - Label'Length) => ' '] & Value);
    begin
       -- UCI handshake: exact line set.
       Reset_Capture;
@@ -263,7 +263,7 @@ package body BBChess.Protocol.Self_Tests is
       Reset_Capture;
       declare
          Long : constant String :=
-           "position fen " & (1 .. 250 => '8')
+           "position fen " & [1 .. 250 => '8']
            & "/8/8/8/8/8/8/8 w - - 0 1";
       begin
          BBChess.Protocol.Process (Long);

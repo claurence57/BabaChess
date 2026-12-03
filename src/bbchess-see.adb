@@ -35,9 +35,9 @@ package body BBChess.See is
    --  Bitboard-only snapshot of a board, mutated by the exchange.
    type See_Board is
       record
-         Pieces    : Piece_Board_Array := (others => 0);
+         Pieces    : Piece_Board_Array := [others => 0];
          All_Occ   : Bitboard := 0;
-         Color_Occ : Color_Board_Array := (others => 0);
+         Color_Occ : Color_Board_Array := [others => 0];
       end record;
    --  The only object of this type (in Static_Exchange_Value) is fully
    --  assigned before any read, so the default zero-fill would be pure

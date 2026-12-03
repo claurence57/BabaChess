@@ -1,7 +1,7 @@
 # Contribuer à BabaChess
 
 Merci de votre intérêt pour BabaChess, un moteur d'échecs bitboard écrit en
-**Ada 2012**. Ce fichier explique comment le compiler, comment le tester, et
+**Ada 2022**. Ce fichier explique comment le compiler, comment le tester, et
 les règles que toute modification doit respecter.
 
 ## Règles de base
@@ -24,7 +24,7 @@ BabaChess est développé avec une discipline de preuve stricte :
 
 ## Compilation
 
-Requiert **GNAT** (Ada 2012) et **gprbuild**.
+Requiert **GNAT 13 ou plus récent** (Ada 2022) et **gprbuild**.
 
 ```bash
 make                       # release, ISA auto-detected from the host CPU
@@ -89,7 +89,7 @@ adopté.
 
 ## Style
 
-- Ada 2012 ; respectez le nommage existant et la convention fichier/unité
+- Ada 2022 ; respectez le nommage existant et la convention fichier/unité
   (`BBChess.Search.PV` -> `bbchess-search-pv.adb`).
 - Ne masquez jamais une erreur de type, ne laissez jamais un gestionnaire
   d'exception vide.

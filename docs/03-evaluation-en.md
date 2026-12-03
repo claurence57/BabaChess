@@ -5,7 +5,7 @@ better, and by how much?". The search calls it at every leaf, so its quality
 steers the whole game. This chapter starts from material and adds the ingredients
 of positional evaluation: scale, values, piece-square tables, phase, terms, drawishness
 scaling, symmetry, lazy evaluation and automatic tuning. BabaChess, a bitboard
-engine in Ada 2012, is the example: handcrafted evaluation, no NNUE, tuned by
+engine in Ada 2022, is the example: handcrafted evaluation, no NNUE, tuned by
 Texel.
 
 ## 3.1 From material to positional

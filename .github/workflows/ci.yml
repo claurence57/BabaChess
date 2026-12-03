@@ -122,7 +122,7 @@ jobs:
           aarch64-linux-gnu-gcc-13 -O3 -Isrc/fathom -c src/fathom/bbchess-tbwrap.c -o obj-aarch64/bbchess-tbwrap.o
           aarch64-linux-gnu-gcc-13 -O3 -c src/bbchess-bits.c                       -o obj-aarch64/bits.o
           aarch64-linux-gnu-gnatmake --GCC=aarch64-linux-gnu-gcc-13 -c babachess.adb -Isrc \
-            -gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep="$PWD/src/prep.data" -D obj-aarch64
+            -gnat2022 -gnatp -gnatN -O3 -gnatf -gnatep="$PWD/src/prep.data" -D obj-aarch64
           aarch64-linux-gnu-gnatbind -Iobj-aarch64 -Isrc obj-aarch64/babachess.ali
           aarch64-linux-gnu-gnatlink --GCC=aarch64-linux-gnu-gcc-13 -o bin/babachess-aarch64 \
             obj-aarch64/babachess.ali obj-aarch64/tbprobe.o obj-aarch64/bits.o obj-aarch64/bbchess-tbwrap.o

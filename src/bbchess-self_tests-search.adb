@@ -160,12 +160,12 @@ package body BBChess.Self_Tests.Search is
       declare
          P    : Position_Type := Start_Position;
          U    : Undo_Info;
-         Keys : Game_Key_Array := (others => 0);
+         Keys : Game_Key_Array := [others => 0];
          N    : Natural := 0;
          Mv   : Move_Type;
          Seq  : constant array (1 .. 8) of String (1 .. 4) :=
-           ("g1f3", "g8f6", "f3g1", "f6g8",
-            "g1f3", "g8f6", "f3g1", "f6g8");
+           ["g1f3", "g8f6", "f3g1", "f6g8",
+            "g1f3", "g8f6", "f3g1", "f6g8"];
       begin
          Keys (0) := BBChess.Hash.Compute (P);
          N := 1;
@@ -449,7 +449,7 @@ package body BBChess.Self_Tests.Search is
       declare
          Pos  : Position_Type;
          Best : Move_Type;
-         Keys : Game_Key_Array := (others => 0);
+         Keys : Game_Key_Array := [others => 0];
          List : Move_List;
          Count : Natural;
          Found : Boolean := False;

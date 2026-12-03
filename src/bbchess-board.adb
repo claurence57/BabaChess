@@ -98,7 +98,7 @@ package body BBChess.Board is
 
    function Invariant_Holds (Position : in Position_Type) return Boolean is
       Expected_All    : Bitboard := 0;
-      Expected_Colors : Color_Board_Array := (others => 0);
+      Expected_Colors : Color_Board_Array := [others => 0];
    begin
       for Piece in Piece_Type loop
          declare

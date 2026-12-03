@@ -215,15 +215,15 @@ package body BBChess.Self_Tests.Eval is
       Params (P_KS_Lo) := 100;
       Params (P_KS_Hi) := 100;
       Params (P_Scale_NoPawn) := 1;
-      Pawn_PST := (others => (others => 0));
-      Knight_PST := (others => (others => 0));
-      Bishop_PST := (others => (others => 0));
-      Rook_PST := (others => (others => 0));
-      Queen_PST := (others => (others => 0));
-      King_PST := (others => (others => 0));
-      King_End_PST := (others => (others => 0));
-      Passed_Pawn_Opening := (others => 0);
-      Passed_Pawn_Endgame := (others => 0);
+      Pawn_PST := [others => [others => 0]];
+      Knight_PST := [others => [others => 0]];
+      Bishop_PST := [others => [others => 0]];
+      Rook_PST := [others => [others => 0]];
+      Queen_PST := [others => [others => 0]];
+      King_PST := [others => [others => 0]];
+      King_End_PST := [others => [others => 0]];
+      Passed_Pawn_Opening := [others => 0];
+      Passed_Pawn_Endgame := [others => 0];
       Rebuild_Material_PST;
 
       -- Equal NPM: the historical dead-draw scaling is retained.

@@ -16,7 +16,7 @@
 >
 > See `NOTICE.md` for the full provenance and licence details.
 
-BabaChess is a chess engine written in **Ada 2012**, using a **bitboard** board
+BabaChess is a chess engine written in **Ada 2022**, using a **bitboard** board
 representation. It builds with `gprbuild` and speaks **UCI**.
 
 > **Name disambiguation.** BabaChess is unrelated to the other chess projects
@@ -46,7 +46,7 @@ representation. It builds with `gprbuild` and speaks **UCI**.
 
 ## Building
 
-Requires **GNAT** (Ada 2012) and **gprbuild**.
+Requires **GNAT 13 or newer** (Ada 2022) and **gprbuild**.
 
 ```bash
 gprbuild -P babachess.gpr -XMode=release    # -> bin/babachess  (POPCNT/BMI2/PEXT)

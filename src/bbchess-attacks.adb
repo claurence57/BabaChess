@@ -22,17 +22,17 @@ package body BBChess.Attacks is
    type Delta_Array is array (Positive range <>) of Delta_Step;
 
    Rook_Deltas : constant Delta_Array :=
-     ((1, 0), (-1, 0), (0, 1), (0, -1));
+     [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
    Bishop_Deltas : constant Delta_Array :=
-     ((1, 1), (1, -1), (-1, 1), (-1, -1));
+     [(1, 1), (1, -1), (-1, 1), (-1, -1)];
 
    Knight_Deltas : constant Delta_Array :=
-     ((1, 2), (2, 1), (2, -1), (1, -2), (-1, -2), (-2, -1), (-2, 1), (-1, 2));
+     [(1, 2), (2, 1), (2, -1), (1, -2), (-1, -2), (-2, -1), (-2, 1), (-1, 2)];
 
    King_Deltas : constant Delta_Array :=
-     ((1, 0), (-1, 0), (0, 1), (0, -1),
-      (1, 1), (1, -1), (-1, 1), (-1, -1));
+     [(1, 0), (-1, 0), (0, 1), (0, -1),
+      (1, 1), (1, -1), (-1, 1), (-1, -1)];
 
    ---------------
    -- Utilities --

@@ -1,7 +1,7 @@
 # Contributing to BabaChess
 
 Thanks for your interest in BabaChess, a bitboard chess engine written in
-**Ada 2012**. This file explains how to build it, how to test it, and the rules
+**Ada 2022**. This file explains how to build it, how to test it, and the rules
 that any change must follow.
 
 ## Ground rules
@@ -22,7 +22,7 @@ BabaChess is developed with a strict evidence discipline:
 
 ## Build
 
-Requires **GNAT** (Ada 2012) and **gprbuild**.
+Requires **GNAT 13 or newer** (Ada 2022) and **gprbuild**.
 
 ```bash
 make                       # release, ISA auto-detected from the host CPU
@@ -97,7 +97,7 @@ Any tuned set must be confirmed by a long SPRT before adoption.
 
 ## Style
 
-- Ada 2012; match the existing naming and the file/unit convention
+- Ada 2022; match the existing naming and the file/unit convention
   (`BBChess.Search.PV` -> `bbchess-search-pv.adb`).
 - Mechanical layout is enforced, not argued: `python3 scripts/check_style.py`
   fails on any line over 100 columns, on tabs and on trailing whitespace. CI

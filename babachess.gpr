@@ -1,5 +1,5 @@
 --
---  BabaChess : a bitboard chess engine written in Ada 2012.
+--  BabaChess : a bitboard chess engine written in Ada 2022.
 --
 --  BabaChess is a FORK of AdaChess (https://github.com/adachess/AdaChess),
 --  derived from its bitboard engine ("BB", sources src/, packages
@@ -78,7 +78,7 @@ project BabaChess is
       case Mode is
          when "release" =>
             for Switches ("ada") use
-              ("-gnat2012", "-gnatp", "-gnatN", "-O3", "-gnatf",
+              ("-gnat2022", "-gnatp", "-gnatN", "-O3", "-gnatf",
                "-gnatep=../src/prep.data", "-flto")
               & Pext_Switch & ISA_Switches & Arch_Switches;
             --  No -flto on the C side: gprbuild archives the C objects with
@@ -96,7 +96,7 @@ project BabaChess is
             --  -gnatwa enables all warnings; the debug build is the only one
             --  that carries them (release/portable stay quiet and fast).
             for Switches ("ada") use
-              ("-gnat2012", "-gnata", "-g", "-gnatwa", "-gnatVa",
+              ("-gnat2022", "-gnata", "-g", "-gnatwa", "-gnatVa",
                "-gnatep=../src/prep.data", "-gnateDASSERTS") & Arch_Switches;
             for Switches ("c") use ("-O0", "-g") & Arch_Switches;
          when "portable" =>
@@ -107,7 +107,7 @@ project BabaChess is
             --  software PEXT fallback in bbchess-bits.c is used instead
             --  (~25% slower than the BMI2 release).
             for Switches ("ada") use
-              ("-gnat2012", "-gnatp", "-gnatN", "-O3", "-gnatf",
+              ("-gnat2022", "-gnatp", "-gnatN", "-O3", "-gnatf",
                "-gnatep=../src/prep.data") & Baseline_Switch;
             for Switches ("c") use ("-O3") & Baseline_Switch;
          when "checked" =>
@@ -117,7 +117,7 @@ project BabaChess is
             --  the mode for long SPRT campaigns; "release" is for
             --  distribution. Same ISA switches and preprocessing as release.
             for Switches ("ada") use
-              ("-gnat2012", "-gnata", "-gnatN", "-O3", "-gnatf",
+              ("-gnat2022", "-gnata", "-gnatN", "-O3", "-gnatf",
                "-gnatep=../src/prep.data", "-gnateDASSERTS", "-flto")
               & Pext_Switch & ISA_Switches & Arch_Switches;
             for Switches ("c") use

@@ -70,7 +70,7 @@ package body BBChess.Protocol is
    UCI_Mode : Boolean := False;
    Quit     : Boolean := False;
 
-   Game_Keys : BBChess.Search.Game_Key_Array := (others => 0);
+   Game_Keys : BBChess.Search.Game_Key_Array := [others => 0];
    Game_N    : Natural := 0;
 
    --  Time the engine hands back to the GUI/OS on every move (I/O, process
@@ -102,8 +102,8 @@ package body BBChess.Protocol is
    --  claim. 2800 gives 10M nodes, effectively full strength at normal time
    --  controls.
    Strength_Nodes : constant array (0 .. 8) of Node_Count_Type :=
-     (1_000, 3_000, 10_000, 30_000, 100_000,
-      300_000, 1_000_000, 3_000_000, 10_000_000);
+     [1_000, 3_000, 10_000, 30_000, 100_000,
+      300_000, 1_000_000, 3_000_000, 10_000_000];
 
    function Nodes_For_Elo (Elo : in Natural) return Node_Count_Type is
       E     : constant Natural := Natural'Max (Min_Elo, Natural'Min (Max_Elo, Elo));
@@ -491,7 +491,7 @@ package body BBChess.Protocol is
       end Signed;
 
       function Pad (S : in String) return String is
-        (S & (1 .. Natural'Max (0, 22 - S'Length) => ' '));
+        (S & [1 .. Natural'Max (0, 22 - S'Length) => ' ']);
 
       procedure Row (Label : in String; Value : in Integer) is
       begin

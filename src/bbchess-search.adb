@@ -73,7 +73,7 @@ package body BBChess.Search is
    -- build; the experimental features at the end are documented at their
    -- defaults below.
    Search_Params : Search_Param_Array :=
-     (S_Futility_Margin      => 180,
+     [S_Futility_Margin      => 180,
       S_Futility_Base        => 120,
       S_Razor_Margin         => 300,
       S_Aspiration_Window    => 40,
@@ -131,17 +131,17 @@ package body BBChess.Search is
       S_Syzygy_Root_Min_Hm   => 80,
       --  Draw value (UCI "Contempt"): 0 = an objective draw, which keeps the
       --  search tree identical; positive values make the engine avoid draws.
-      S_Contempt             => 0);
+      S_Contempt             => 0];
 
    Search_Real_Params : Search_Real_Param_Array :=
-     (S_Lmr_Base     => 0.75,
-      S_Lmr_Divisor  => 2.25);
+     [S_Lmr_Base     => 0.75,
+      S_Lmr_Divisor  => 2.25];
 
    -- Allowed ranges: Set_Search_Param clamps a tuned value to them. The
    -- integer ranges also keep the arithmetic below (margins multiplied by the
    -- depth, quiescence depth, ordering scores) well inside a 32-bit Integer.
    Search_Param_Min : constant Search_Param_Array :=
-     (S_Futility_Margin      => -32_000,
+     [S_Futility_Margin      => -32_000,
       S_Futility_Base        => -32_000,
       S_Razor_Margin         => -32_000,
       S_Aspiration_Window    => 0,
@@ -176,10 +176,10 @@ package body BBChess.Search is
       S_Syzygy_Root          => 0,
       S_Syzygy_Root_Max_Pieces => 0,
       S_Syzygy_Root_Min_Hm   => 0,
-      S_Contempt             => -100);
+      S_Contempt             => -100];
 
    Search_Param_Max : constant Search_Param_Array :=
-     (S_Futility_Margin      => 32_000,
+     [S_Futility_Margin      => 32_000,
       S_Futility_Base        => 32_000,
       S_Razor_Margin         => 32_000,
       S_Aspiration_Window    => 32_000,
@@ -226,7 +226,7 @@ package body BBChess.Search is
       S_Syzygy_Root          => 1,
       S_Syzygy_Root_Max_Pieces => 64,
       S_Syzygy_Root_Min_Hm   => 100,
-      S_Contempt             => 100);
+      S_Contempt             => 100];
 
    -- Named constants used by the rest of the search: renames of the
    -- parameter table entries.
@@ -314,14 +314,14 @@ package body BBChess.Search is
 
    type Search_Context is
       record
-         Killers          : Killer_Array := (others => (others => Empty_Move));
-         History          : History_Array := (others => (others => (others => 0)));
+         Killers          : Killer_Array := [others => [others => Empty_Move]];
+         History          : History_Array := [others => [others => [others => 0]]];
          Counter          : Counter_Array :=
-           (others => (others => (others => Empty_Move)));
-         Cont_History     : Cont_History_Array := (others => (others => 0));
-         Move_Path        : Move_Path_Array := (others => Empty_Move);
-         Search_Path      : Path_Array := (others => 0);
-         Game_Keys        : Game_Key_Array := (others => 0);
+           [others => [others => [others => Empty_Move]]];
+         Cont_History     : Cont_History_Array := [others => [others => 0]];
+         Move_Path        : Move_Path_Array := [others => Empty_Move];
+         Search_Path      : Path_Array := [others => 0];
+         Game_Keys        : Game_Key_Array := [others => 0];
          Game_Key_Count   : Natural := 0;
          Nodes_Count      : Node_Count_Type := 0;
          --  Nodes already added to the shared SMP counter by this context, so
@@ -353,7 +353,7 @@ package body BBChess.Search is
                                  Name   => Context_Access);
 
    -- Keys of the game so far, copied into each thread's context.
-   Init_Game_Keys  : Game_Key_Array := (others => 0);
+   Init_Game_Keys  : Game_Key_Array := [others => 0];
    Init_Game_Key_Count : Natural := 0;
 
    -- Set by the primary thread to stop the helpers promptly.
@@ -489,12 +489,12 @@ package body BBChess.Search is
                            Node_Cap : in Node_Count_Type := 0;
                            Shared_Report : in Boolean := False) is
    begin
-      Ctx.Killers := (others => (others => Empty_Move));
-      Ctx.History := (others => (others => (others => 0)));
-      Ctx.Counter := (others => (others => (others => Empty_Move)));
-      Ctx.Cont_History := (others => (others => 0));
-      Ctx.Move_Path := (others => Empty_Move);
-      Ctx.Search_Path := (others => 0);
+      Ctx.Killers := [others => [others => Empty_Move]];
+      Ctx.History := [others => [others => [others => 0]]];
+      Ctx.Counter := [others => [others => [others => Empty_Move]]];
+      Ctx.Cont_History := [others => [others => 0]];
+      Ctx.Move_Path := [others => Empty_Move];
+      Ctx.Search_Path := [others => 0];
       Ctx.Game_Key_Count := Init_Game_Key_Count;
       for I in 0 .. Init_Game_Key_Count - 1 loop
          Ctx.Game_Keys (I) := Init_Game_Keys (I);
@@ -932,7 +932,7 @@ package body BBChess.Search is
    LMR_Max_Move  : constant := 64;
    type LMR_Array is array (1 .. LMR_Max_Depth, 1 .. LMR_Max_Move) of Natural;
 
-   LMR_Table : LMR_Array := (others => (others => 0));
+   LMR_Table : LMR_Array := [others => [others => 0]];
 
    procedure Rebuild_LMR is
       use Ada.Numerics.Elementary_Functions;

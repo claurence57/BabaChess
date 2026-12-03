@@ -40,7 +40,7 @@ package BBChess.Search.Report is
    --  The root lines of a MultiPV search, best first. An empty array means
    --  "single line": the PV is then read from the table and reported once.
 
-   Empty_Lines : constant Line_Array (1 .. 0) := (others => <>);
+   Empty_Lines : constant Line_Array (1 .. 0) := [others => <>];
 
    procedure Iteration (Root      : in Position_Type;
                         Depth     : in Natural;

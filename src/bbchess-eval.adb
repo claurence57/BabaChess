@@ -45,7 +45,7 @@ package body BBChess.Eval is
    -- One-bit-per-square mask of every file (used for pawn-file queries).
    type File_Mask_Table is array (Natural range 0 .. 7) of Bitboard;
    File_Mask : constant File_Mask_Table :=
-     (0 => Bit (0)  or Bit (8)  or Bit (16) or Bit (24)
+     [0 => Bit (0)  or Bit (8)  or Bit (16) or Bit (24)
             or Bit (32) or Bit (40) or Bit (48) or Bit (56),
       1 => Bit (1)  or Bit (9)  or Bit (17) or Bit (25)
             or Bit (33) or Bit (41) or Bit (49) or Bit (57),
@@ -60,12 +60,12 @@ package body BBChess.Eval is
       6 => Bit (6)  or Bit (14) or Bit (22) or Bit (30)
             or Bit (38) or Bit (46) or Bit (54) or Bit (62),
        7 => Bit (7)  or Bit (15) or Bit (23) or Bit (31)
-             or Bit (39) or Bit (47) or Bit (55) or Bit (63));
+             or Bit (39) or Bit (47) or Bit (55) or Bit (63)];
 
    -- One-bit-per-square mask of every rank (0 = rank 1 / a1..h1).
    type Rank_Mask_Table is array (Natural range 0 .. 7) of Bitboard;
    Rank_Mask : constant Rank_Mask_Table :=
-     (0 => Bit (0) or Bit (1)  or Bit (2)  or Bit (3)
+     [0 => Bit (0) or Bit (1)  or Bit (2)  or Bit (3)
             or Bit (4) or Bit (5)  or Bit (6)  or Bit (7),
       1 => Bit (8) or Bit (9)  or Bit (10) or Bit (11)
             or Bit (12) or Bit (13) or Bit (14) or Bit (15),
@@ -80,23 +80,23 @@ package body BBChess.Eval is
       6 => Bit (48) or Bit (49) or Bit (50) or Bit (51)
             or Bit (52) or Bit (53) or Bit (54) or Bit (55),
       7 => Bit (56) or Bit (57) or Bit (58) or Bit (59)
-            or Bit (60) or Bit (61) or Bit (62) or Bit (63));
+            or Bit (60) or Bit (61) or Bit (62) or Bit (63)];
 
    --  Squares on a given "own row" (see the PST row convention), used by the
    --  king-safety pawn shield: own rows 1..3 correspond to rank 1..3 for
    --  White and rank 6..4 for Black. Home_Row_Mask is own row 0 (a pawn on
    --  the back rank is the frontmost and suppresses any shield bonus).
    Shield_Row_Mask : constant array (Color_Type, 1 .. 3) of Bitboard :=
-     (White => (Rank_Mask (1), Rank_Mask (2), Rank_Mask (3)),
-      Black => (Rank_Mask (6), Rank_Mask (5), Rank_Mask (4)));
+     [White => [Rank_Mask (1), Rank_Mask (2), Rank_Mask (3)],
+      Black => [Rank_Mask (6), Rank_Mask (5), Rank_Mask (4)]];
    Home_Row_Mask : constant array (Color_Type) of Bitboard :=
-     (White => Rank_Mask (0), Black => Rank_Mask (7));
+     [White => Rank_Mask (0), Black => Rank_Mask (7)];
 
    --  Squares on own rows 3..5 (the zone from which an enemy pawn "storms"
    --  the king's wing).
    Storm_Mask : constant array (Color_Type) of Bitboard :=
-     (White => Rank_Mask (3) or Rank_Mask (4) or Rank_Mask (5),
-      Black => Rank_Mask (2) or Rank_Mask (3) or Rank_Mask (4));
+     [White => Rank_Mask (3) or Rank_Mask (4) or Rank_Mask (5),
+      Black => Rank_Mask (2) or Rank_Mask (3) or Rank_Mask (4)];
 
    -- Pure-bitboard helpers: shifts by one file / one rank. Board layout:
    -- square = Rank*8 + File, so +1 file = bit index +1, +1 rank = +8.
@@ -182,8 +182,8 @@ package body BBChess.Eval is
    -- King-attack zones indexed by king square: the squares at king distance
    -- 1 (including the king square itself) and 2, precomputed to avoid the
    -- per-call expansion in King_Safety.
-   Near_Zone : array (Square_Type) of Bitboard := (others => 0);
-   Far_Zone  : array (Square_Type) of Bitboard := (others => 0);
+   Near_Zone : array (Square_Type) of Bitboard := [others => 0];
+   Far_Zone  : array (Square_Type) of Bitboard := [others => 0];
 
    -- Row of Square from the given side's own point of view (same convention
    -- as the PSTs).
@@ -230,7 +230,7 @@ package body BBChess.Eval is
    --  the accumulation adds one test per term per evaluation.
    type Trace_Array is array (Color_Type, Eval_Term) of Tapered_Score_Type;
 
-   Empty_Trace : constant Trace_Array := (others => (others => (0, 0)));
+   Empty_Trace : constant Trace_Array := [others => [others => (0, 0)]];
 
    function Both (Value : in Score_Type) return Tapered_Score_Type is
      ((Value, Value));

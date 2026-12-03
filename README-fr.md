@@ -17,7 +17,7 @@
 >
 > Voir `NOTICE.md` pour la provenance complète et les détails de licence.
 
-BabaChess est un moteur d'échecs écrit en **Ada 2012**, utilisant une
+BabaChess est un moteur d'échecs écrit en **Ada 2022**, utilisant une
 représentation d'échiquier par **bitboards**. Il se compile avec `gprbuild` et
 parle **UCI**.
 
@@ -51,7 +51,7 @@ parle **UCI**.
 
 ## Compilation
 
-Nécessite **GNAT** (Ada 2012) et **gprbuild**.
+Nécessite **GNAT 13 ou plus récent** (Ada 2022) et **gprbuild**.
 
 ```bash
 gprbuild -P babachess.gpr -XMode=release    # -> bin/babachess  (POPCNT/BMI2/PEXT)

@@ -89,10 +89,10 @@ below remain the reference.
 
 | Mode | Ada (`Switches ("ada")`) | C (`Switches ("c")`) |
 |---|---|---|
-| **release** | `-gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
-| **checked** | `-gnat2012 -gnata -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
-| **portable** | `-gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -march=x86-64` | `-O3 -march=x86-64` |
-| **debug** | `-gnat2012 -gnata -g -gnatep=../src/prep.data` | `-O0 -g` |
+| **release** | `-gnat2022 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
+| **checked** | `-gnat2022 -gnata -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
+| **portable** | `-gnat2022 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -march=x86-64` | `-O3 -march=x86-64` |
+| **debug** | `-gnat2022 -gnata -g -gnatep=../src/prep.data` | `-O0 -g` |
 
 `release`, `checked` and `debug` additionally receive `$(BABA_ARCH_FLAGS)`
 (external, empty by default), which the Makefile uses to add the CPU ISA switch

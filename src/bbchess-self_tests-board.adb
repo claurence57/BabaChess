@@ -395,7 +395,7 @@ package body BBChess.Self_Tests.Board is
       declare
          P        : Position_Type;
          Expected : constant array (1 .. 5) of Count_Type :=
-           (20, 400, 8_902, 197_281, 4_865_609);
+           [20, 400, 8_902, 197_281, 4_865_609];
       begin
          for D in 1 .. 5 loop
             P := Start_Position;

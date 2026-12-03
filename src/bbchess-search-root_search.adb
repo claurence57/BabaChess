@@ -43,7 +43,7 @@ separate (BBChess.Search)
       Best       : Move_Type := Empty_Move;
       Best_Sc    : Score_Type := -Infinity;
       Scores     : array (Root_Moves'Range) of Score_Type :=
-        (others => -Infinity);
+        [others => -Infinity];
    begin
       Generate_Legal_Moves (Position, Root_Moves, Count);
 

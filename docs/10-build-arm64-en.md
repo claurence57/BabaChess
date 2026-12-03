@@ -1,6 +1,6 @@
 # 10. ARM64 build and porting
 
-BabaChess is written in Ada 2012 and portable C: bitboards are modular
+BabaChess is written in Ada 2022 and portable C: bitboards are modular
 2⁶⁴ integers, shifts follow the language semantics, tasking goes through
 GNARL, and the binary files (Polyglot book, Syzygy tables) are decoded byte
 by byte, independently of the machine's endianness. Porting to **AArch64**
@@ -84,7 +84,7 @@ aarch64-linux-gnu-gcc-13 -O3 -Isrc/fathom -c src/fathom/tbprobe.c        -o obj-
 aarch64-linux-gnu-gcc-13 -O3 -Isrc/fathom -c src/fathom/bbchess-tbwrap.c -o obj-aarch64/bbchess-tbwrap.o
 aarch64-linux-gnu-gcc-13 -O3 -c src/bbchess-bits.c                       -o obj-aarch64/bits.o
 aarch64-linux-gnu-gnatmake --GCC=aarch64-linux-gnu-gcc-13 -c babachess.adb -Isrc \
-  -gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep=$PWD/src/prep.data -D obj-aarch64
+  -gnat2022 -gnatp -gnatN -O3 -gnatf -gnatep=$PWD/src/prep.data -D obj-aarch64
 aarch64-linux-gnu-gnatbind-13 -Iobj-aarch64 -Isrc obj-aarch64/babachess.ali
 aarch64-linux-gnu-gnatlink-13 --GCC=aarch64-linux-gnu-gcc-13 -o bin/babachess-aarch64 \
   obj-aarch64/babachess.ali obj-aarch64/tbprobe.o obj-aarch64/bits.o obj-aarch64/bbchess-tbwrap.o

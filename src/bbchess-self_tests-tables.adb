@@ -173,7 +173,7 @@ package body BBChess.Self_Tests.Tables is
          begin
             Create (F, Out_File, Path);
             for I in 1 .. N loop
-               Write (F, (1 => Fill));
+               Write (F, [1 => Fill]);
             end loop;
             Close (F);
          end Write_Bytes;
@@ -221,7 +221,7 @@ package body BBChess.Self_Tests.Tables is
          begin
             Create (F, Out_File, Path);
             for I in 1 .. 16 loop
-               Write (F, (1 => 0));
+               Write (F, [1 => 0]);
             end loop;
             Close (F);
          end;
@@ -243,7 +243,7 @@ package body BBChess.Self_Tests.Tables is
          begin
             Create (F, Out_File, Path);
             for I in 1 .. 16 loop
-               Write (F, (1 => 0));
+               Write (F, [1 => 0]);
             end loop;
             Close (F);
          end;

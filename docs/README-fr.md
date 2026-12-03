@@ -8,7 +8,7 @@
 
 Ce guide explique, de façon **générale et pédagogique**, comment on développe un
 moteur d'échecs : les concepts, les composants et les compromis. Il prend
-**BabaChess** (moteur bitboard en Ada 2012) comme exemple concret, avec des
+**BabaChess** (moteur bitboard en Ada 2022) comme exemple concret, avec des
 renvois vers le code (`src/`) et vers la documentation technique (`src/doc/`).
 
 Il ne décrit **pas** l'historique ni les étapes de développement du projet : ce

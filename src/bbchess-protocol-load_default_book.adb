@@ -4,12 +4,12 @@ procedure Load_Default_Book is
    D    : constant String := Executable_Dir;
    Home : constant String := Home_Dir;
    Candidates : constant array (1 .. 6) of Unbounded_String :=
-     (1 => To_Unbounded_String ("books/book.bin"),
+     [1 => To_Unbounded_String ("books/book.bin"),
       2 => To_Unbounded_String (D & "/books/book.bin"),
       3 => To_Unbounded_String (D & "/../books/book.bin"),
       4 => To_Unbounded_String (Home & "/.babachess/book.bin"),
       5 => To_Unbounded_String ("book.bin"),
-      6 => To_Unbounded_String (D & "/book.bin"));
+      6 => To_Unbounded_String (D & "/book.bin")];
 begin
    if BBChess.Polyglot.Book_Loaded then
       return;

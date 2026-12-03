@@ -184,7 +184,7 @@ package body BBChess.Eval.Tables is
    end Load_Params;
 
    function Image_Digit (N : in Natural) return String is
-     ((1 => Character'Val (Character'Pos ('0') + N)));
+     ([1 => Character'Val (Character'Pos ('0') + N)]);
 
    -- Dump the queen-side half (files 0 .. 3) of a PST; Set_Param mirrors it.
    procedure Dump_PST (T : in String; Tbl : in PST_Table;

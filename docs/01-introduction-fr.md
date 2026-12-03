@@ -4,7 +4,7 @@ Un moteur d'échecs est un programme qui choisit un coup à partir d'une positio
 Ce chapitre explique ce qu'est un moteur par rapport à une interface graphique,
 quels composants le constituent, comment les deux protocoles standards le
 relient au monde extérieur, et par quel chemin une commande devient un coup joué.
-BabaChess, moteur bitboard en Ada 2012, sert d'exemple concret tout au long.
+BabaChess, moteur bitboard en Ada 2022, sert d'exemple concret tout au long.
 
 ## 1.1 Moteur et interface graphique
 
