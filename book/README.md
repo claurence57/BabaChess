@@ -17,7 +17,7 @@ the engine itself be the final judge of what the book contains.
 
 | File | Role |
 |---|---|
-| `seeds.epd` | the positions the book is generated from and checked against |
+| `seeds.epd` | the book's roots. A book generated from games starts at the initial position; the 65 mid-opening positions in `openings/openings.epd` are *match* starting points, not book roots, and walking them finds almost nothing |
 | `booklib.py` | shared: parse the file, walk it, check structure and legality |
 | `make_book.py` | generator (PGN source implemented; seeds+eval source pending) |
 | `check_book.py` | validator: structure, then legality of every reachable move |
@@ -87,8 +87,39 @@ stay as a comparison baseline; if it is ever shipped, `NOTICE.md` keeps its
 attribution. Never feed the generator a PGN set whose licence forbids
 redistribution.
 
+## Provenance of the current book
+
+Built from the **Lichess Elite Database** (https://database.nikonoel.fr), a
+CC0-derived selection of Lichess games (2500+ against 2300+, no bullet):
+
+```bash
+# one month at a time; SAN parsing is the bottleneck (~3k moves/s), so the
+# months are counted in parallel and then merged
+python3 book/make_book.py --from-pgn m-2025-09.pgn --max-ply 12 --counts-out c-09.pkl &
+python3 book/make_book.py --from-pgn m-2025-10.pgn --max-ply 12 --counts-out c-10.pkl &
+python3 book/make_book.py --from-pgn m-2025-11.pgn --max-ply 12 --counts-out c-11.pkl &
+wait
+python3 book/make_book.py --counts-in c-*.pkl --min-games 3 --out books/book.bin
+make book-check && make book-report
+```
+
+Measured on 2025-09/10/11 (733,363 candidate (position, move) pairs):
+
+| | |
+|---|---|
+| entries | 173,397 (98,030 keys, 2.6 MiB) |
+| weights | 1 .. 65535 |
+| reachable from the start position | 169,179 distinct entries (**97.6 %**) |
+| walk | 486,518 positions, no illegal move, depth 0..16 |
+| diversity | 93 % (278 distinct lines over 300 sampled games) |
+| top lines | Ruy Lopez, French, Sicilian, Caro-Kann, QGD |
+
+The 2.4 % unreachable entries are positions that only occur past
+`Book_Max_Ply = 16`, so the engine never asks for them.
+
 ## Status
 
-Scaffolding and the validator are in place; the seeds+eval generator is the
-next step. `books/book.bin` is a generated artifact: it is **not** committed
-(see `.gitignore`), and the release workflow embeds it in the archives.
+Scaffolding, generator (PGN + parallel counting), validator and report are in
+place; the seeds+evaluation generator is the next step. `books/book.bin` is a
+generated artifact: it is **not** committed (see `.gitignore`), and the release
+workflow embeds it in the archives.

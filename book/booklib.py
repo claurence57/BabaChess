@@ -121,6 +121,10 @@ def check_structure(entries: list[Raw_Entry]) -> Structure_Report:
 class Walk_Report:
     positions: int = 0
     entries_seen: int = 0
+    #  Distinct (key, move) pairs met: a position can be reached at several
+    #  plies through transpositions, and counting occurrences would report
+    #  more entries than the file holds.
+    distinct: set = field(default_factory=set)
     illegal: list[str] = field(default_factory=list)
     max_depth: int = 0
     depth_entries: dict[int, int] = field(default_factory=dict)
@@ -172,6 +176,7 @@ def walk(entries: list[Raw_Entry], seeds: list[chess.Board],
         report.max_depth = max(report.max_depth, depth)
         for entry in by_key.get(key, ()):
             report.entries_seen += 1
+            report.distinct.add((entry.key, entry.raw_move))
             report.depth_entries[depth] = report.depth_entries.get(depth, 0) + 1
             move = entry.to_move()
             if not board.is_legal(move):

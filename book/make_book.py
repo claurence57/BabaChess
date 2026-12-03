@@ -19,11 +19,16 @@ should ship it.
 
 Usage:
     python3 book/make_book.py --from-pgn games.pgn --out books/book.bin --max-ply 12
+    # months in parallel, then merge (SAN parsing is the bottleneck, ~3k moves/s)
+    python3 book/make_book.py --from-pgn m1.pgn --counts-out m1.pkl &
+    python3 book/make_book.py --from-pgn m2.pgn --counts-out m2.pkl &
+    wait; python3 book/make_book.py --counts-in m1.pkl m2.pkl --out books/book.bin
 """
 
 from __future__ import annotations
 
 import argparse
+import pickle
 import struct
 import sys
 from collections import Counter
@@ -80,6 +85,33 @@ def from_pgn(path: str, max_ply: int, min_games: int,
     return counts
 
 
+def from_pgn_stream(handle, max_ply: int, drop_losing_side: bool) -> Counter:
+    """Same policy as from_pgn, reading a stream (stdin, zstd -dc output)."""
+    counts: Counter = Counter()
+    games = positions = 0
+    while True:
+        game = chess.pgn.read_game(handle)
+        if game is None:
+            break
+        games += 1
+        result = game.headers.get("Result", "*")
+        board = game.board()
+        for ply, move in enumerate(game.mainline_moves()):
+            if ply >= max_ply:
+                break
+            positions += 1
+            mover = board.turn
+            lost = drop_losing_side and (
+                (result == "1-0" and mover == chess.BLACK) or
+                (result == "0-1" and mover == chess.WHITE))
+            if not lost and board.is_legal(move):
+                counts[(chess.polyglot.zobrist_hash(board),
+                        polyglot_move(board, move))] += 1
+            board.push(move)
+    print(f"pgn       : {games} game(s), {positions} position(s) read (stream)")
+    return counts
+
+
 def write_book(counts: Counter, out: str, min_games: int) -> int:
     """Write the counts as a sorted .bin; drop entries seen fewer than
     min_games times (a single odd game is not a book line)."""
@@ -96,9 +128,25 @@ def write_book(counts: Counter, out: str, min_games: int) -> int:
     return len(kept)
 
 
+def merge_counts(paths: list[str]) -> Counter:
+    """Add up the counters written by parallel --counts-out runs."""
+    total: Counter = Counter()
+    for path in paths:
+        with open(path, "rb") as handle:
+            part = pickle.load(handle)
+        total.update(part)
+        print(f"counts    : {path} ({len(part)} entries)")
+    return total
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Generate a Polyglot opening book for BabaChess")
     parser.add_argument("--from-pgn", metavar="FILE")
+    parser.add_argument("--counts-out", metavar="FILE",
+                        help="write the (key, move) counts as a pickle and stop; "
+                             "one run per month, then --counts-in to merge them")
+    parser.add_argument("--counts-in", nargs="+", metavar="FILE",
+                        help="merge these count files instead of reading a PGN")
     parser.add_argument("--from-seeds", action="store_true")
     parser.add_argument("--out", default="books/book.bin")
     parser.add_argument("--max-ply", type=int, default=12)
@@ -116,18 +164,30 @@ def main() -> int:
               "  book/README.md, 'Two sources, one generator interface'.",
               file=sys.stderr)
         return 2
-    if not args.from_pgn:
+    if args.counts_in:
+        counts = merge_counts(args.counts_in)
+    elif args.from_pgn:
+        if args.from_pgn != "-" and not Path(args.from_pgn).is_file():
+            print(f"error: {args.from_pgn} not found", file=sys.stderr)
+            return 1
+        if args.from_pgn == "-":
+            counts = from_pgn_stream(sys.stdin, args.max_ply,
+                                     args.drop_losing_side)
+        else:
+            counts = from_pgn(args.from_pgn, args.max_ply, args.min_games,
+                              args.drop_losing_side)
+    else:
         parser.print_usage()
-        print("error: give --from-pgn FILE (or --from-seeds once implemented)",
+        print("error: give --from-pgn FILE, - for stdin, or --counts-in FILE...",
               file=sys.stderr)
         return 2
 
-    if not Path(args.from_pgn).is_file():
-        print(f"error: {args.from_pgn} not found", file=sys.stderr)
-        return 1
+    if args.counts_out:
+        with open(args.counts_out, "wb") as handle:
+            pickle.dump(counts, handle)
+        print(f"counts    : {args.counts_out} ({len(counts)} (key, move) pairs)")
+        return 0
 
-    counts = from_pgn(args.from_pgn, args.max_ply, args.min_games,
-                      args.drop_losing_side)
     if not counts:
         print("error: no move was kept -- check the PGN and --max-ply",
               file=sys.stderr)

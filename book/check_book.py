@@ -82,10 +82,10 @@ def main() -> int:
             return 1
         print(f"seeds   : {len(seeds)} position(s) from {args.seeds}")
         result = walk(entries, seeds, max_plies=args.max_plies, limit=args.limit)
-        reachable = sum(result.depth_entries.values())
+        reachable = len(result.distinct)
         ratio = 100.0 * reachable / structure.entries if structure.entries else 0.0
-        print(f"walk    : {result.positions} positions, {reachable} entries "
-              f"reachable ({ratio:.1f}% of the file), max depth "
+        print(f"walk    : {result.positions} positions, {reachable} distinct "
+              f"entries reachable ({ratio:.1f}% of the file), max depth "
               f"{result.max_depth}")
         if result.illegal:
             problems.append(f"{len(result.illegal)} illegal move(s)")
