@@ -63,6 +63,19 @@ package body BBChess.Self_Tests.Board is
                  "each square must have its exact bit, file and rank");
       end loop;
 
+      -- Default_Initial_Condition: a fresh position is the empty one. GNAT
+      -- 13.3 accepts the aspect but does not check it, so the predicate is
+      -- asserted here -- and asserted to be false after a real load, so a
+      -- predicate that always returned True would fail too.
+      declare
+         Empty_Pos : Position_Type;
+      begin
+         Assert (Is_Empty_State (Empty_Pos.Derived),
+                 "a default position must carry the empty derived state");
+         Assert (not Is_Empty_State (Start_Position.Derived),
+                 "the start position is not the empty derived state");
+      end;
+
       -- Valid mutations preserve every piece/occupancy view.
       declare
          P     : Position_Type;

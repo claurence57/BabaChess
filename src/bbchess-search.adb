@@ -1518,8 +1518,13 @@ package body BBChess.Search is
          Best_Depth : Natural := 0;
          Best_Score : Score_Type := -Infinity;
       begin
+         --  Node accounting over every worker in one reduction; the loop
+         --  below keeps only the move selection.
+         Accum_Nodes :=
+           Accum_Nodes
+           + [for I in 1 .. Root_Num_Threads => Results (I).Nodes]'Reduce ("+", 0);
+
          for I in 1 .. Root_Num_Threads loop
-            Accum_Nodes := Accum_Nodes + Results (I).Nodes;
             if I > 1
               and then Results (I).Best /= Empty_Move
               and then (Results (I).Depth > Best_Depth

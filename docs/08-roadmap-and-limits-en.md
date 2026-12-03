@@ -131,7 +131,7 @@ because knowing what fails stops you from retrying it later.
 
 BabaChess is a classical handcrafted engine, roughly at the level of GNU Chess
 6.2.7. Its gains came in the order above: correctness from perft and a self-test
-suite that now has 324 checks in release/portable and 337 with assertions, speed
+suite that now has 326 checks in release/portable and 339 with assertions, speed
 from bitboards with PEXT attacks, then move ordering, then search work, then a
 Texel-tuned evaluation.
 

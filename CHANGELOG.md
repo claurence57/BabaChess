@@ -8,6 +8,14 @@
 
 ## Unreleased — norme Ada 2022, nettoyage des sources et contrats
 
+- **`'Reduce`, `Default_Initial_Condition`, `Global`.** La somme des nœuds
+  Lazy SMP devient une réduction `'Reduce ("+", 0)` (et la boucle ne garde que
+  la sélection du meilleur coup). `Default_Initial_Condition` sur
+  `Derived_State` et `Global => null` sur les quatre lecteurs d'état dérivé :
+  **GNAT 13.3 accepte les deux sans les contrôler** (un prédicat violé
+  délibérément ne produit aucune erreur, même avec `-gnata`), donc deux
+  assertions de self-test exercent l'invariant à l'exécution. Compteurs :
+  **326** et **339**.
 - **Nouveautés Ada 2022 appliquées là où elles gagnent.** Neuf expressions
   `declare` remplacent des corps à constante intermédiaire (`Fen`, `Protocol`,
   `Search.Report`, `Search.Root_Search`, `Search.TT`) ; trois agrégats delta

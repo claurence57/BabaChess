@@ -87,7 +87,15 @@ package BBChess.Board is
    --  the documented choke point for keeping the tuple coherent. The
    --  side to move, the castling rights and the en-passant square remain
    --  direct fields: they are position identity, not derived data.
-   type Derived_State is private;
+   type Derived_State is private
+     with Default_Initial_Condition => Is_Empty_State (Derived_State);
+   --  The derived state a freshly declared position carries: no key, no
+   --  material, clocks at their start values. GNAT 13.3 accepts the aspect
+   --  but does not check it, so the self tests exercise the predicate at run
+   --  time instead of trusting the aspect.
+
+   function Is_Empty_State (State : in Derived_State) return Boolean;
+   --  Predicate of the Default_Initial_Condition above.
 
    type Position_Type is
       record
@@ -97,13 +105,21 @@ package BBChess.Board is
          En_Passant  : En_Passant_Type := Ep_None;
          Derived     : Derived_State;
       end record;
+   --  A default-initialized position is the empty one (no piece, empty
+   --  clocks); Derived_State carries that invariant as a
+   --  Default_Initial_Condition, and the self tests assert it on a freshly
+   --  declared Position_Type too.
 
    --  Derived-state readers. Plain inlineable accessors (no contracts), so
    --  every build keeps the hot path flat.
-   function Hash_Key (Position : in Position_Type) return Bitboard with Inline;
-   function Material (Position : in Position_Type) return Integer with Inline;
-   function Halfmove (Position : in Position_Type) return Natural with Inline;
-   function Fullmove (Position : in Position_Type) return Positive with Inline;
+   function Hash_Key (Position : in Position_Type) return Bitboard
+     with Inline, Global => null;
+   function Material (Position : in Position_Type) return Integer
+     with Inline, Global => null;
+   function Halfmove (Position : in Position_Type) return Natural
+     with Inline, Global => null;
+   function Fullmove (Position : in Position_Type) return Positive
+     with Inline, Global => null;
 
    procedure Set_Derived_State
      (Position  : in out Position_Type;

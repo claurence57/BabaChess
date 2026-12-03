@@ -219,6 +219,16 @@ package body BBChess.Board is
    function Fullmove (Position : in Position_Type) return Positive is
      (Position.Derived.Fullmove);
 
+   --------------------
+   -- Is_Empty_State --
+   --------------------
+
+   function Is_Empty_State (State : in Derived_State) return Boolean is
+     (State.Key = 0
+      and then State.Material = 0
+      and then State.Halfmove = 0
+      and then State.Fullmove = 1);
+
    procedure Set_Derived_State
      (Position  : in out Position_Type;
       Key        : in Bitboard;

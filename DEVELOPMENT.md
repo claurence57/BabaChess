@@ -4185,9 +4185,10 @@ Deux enseignements de mécanique Ada :
 
 ## 121. Compteurs de référence
 
-`--selftest` : **324** en release et portable, **337** en debug et checked
+`--selftest` : **326** en release et portable, **339** en debug et checked
 (les contrats et les tests qui les exercent ne sont compilés qu'avec les
-assertions).
+assertions ; les deux derniers venus sont les assertions sur
+`Default_Initial_Condition`, §124).
 
 ## 122. Passage à Ada 2022
 
@@ -4299,3 +4300,50 @@ Preuves pour l'ensemble de l'étape : self-tests **337/337** (checked, debug) et
 **324/324** (release, portable), `--bench` **467 051 / 1 809 934 / 4 767 382**
 identiques, perft 30/30, et **trace de surface byte-identique** au binaire
 d'avant l'étape.
+
+## 124. `'Reduce`, `Default_Initial_Condition`, `Global` : ce que la chaîne vérifie
+
+Trois aspects de l'énoncé, trois statuts différents — et c'est le point
+important de cette section.
+
+**`'Reduce` : réellement vérifié, adopté.** La somme des nœuds des threads
+Lazy SMP était accumulée dans la boucle qui choisit aussi le meilleur coup.
+Les deux responsabilités sont séparées, la somme devient une réduction :
+
+```ada
+Accum_Nodes :=
+  Accum_Nodes
+  + [for I in 1 .. Root_Num_Threads => Results (I).Nodes]'Reduce ("+", 0);
+```
+
+La boucle qui suit ne fait plus que la sélection (primauté du thread 1, repli
+sur le plus profond des aides). Même résultat, même compte de nœuds.
+**Le perft n'est pas concerné** : sa boucle alterne `Make_Move` /
+récursion / `Unmake_Move`, il n'y a pas de tableau à réduire — la somme est
+une accumulation séquentielle, pas une réduction.
+
+**`Default_Initial_Condition` : accepté, non contrôlé.** L'aspect est posé sur
+`Derived_State` (GNAT 13 n'accepte `Default_Initial_Condition` que sur un type
+privé : sur `Position_Type`, qui est un record public, il répond « incorrect
+placement of aspect »). Le prédicat `Is_Empty_State` dit l'invariant : clé
+nulle, matériel nul, horloges à leurs valeurs de départ. Vérification faite au
+préalable : GNAT 13.3 **n'émet aucune erreur** sur un type dont
+l'initialisation par défaut viole délibérément son prédicat, même avec
+`-gnata`. L'aspect documente donc, il ne prouve pas ; c'est pourquoi deux
+assertions de `Self_Tests.Board` exercent le prédicat à l'exécution — une
+position déclarée est vide, la position initiale ne l'est pas (le second
+contrôle garantit qu'un prédicat toujours vrai échouerait).
+
+**`Global` : accepté, non contrôlé.** Posé sur les quatre lecteurs de l'état
+dérivé (`Hash_Key`, `Material`, `Halfmove`, `Fullmove`), `Global => null` y
+est vrai par construction : ils ne lisent que leur argument. Même réserve : un
+sondage montre que GNAT 13.3 accepte `Global => null` sur une fonction qui lit
+une variable globale, sans un mot. L'aspect reste une documentation du contrat
+pour un futur passage en SPARK ; il n'a été posé que là où il est exact, et
+pas étendu aux heuristiques thread-locales, où il faudrait nommer le contexte
+et où rien ne le vérifierait.
+
+Compteurs : `--selftest` passe à **326** (release, portable) et **339**
+(debug, checked) — les deux assertions ci-dessus. `--bench` identique
+(**467 051 / 1 809 934 / 4 767 382**), perft 30/30, trace de surface
+byte-identique.
