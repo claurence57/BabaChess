@@ -426,11 +426,12 @@ package body BBChess.Protocol is
            when Queen  => (if Color (X) = White then 'Q' else 'q'),
            when King   => (if Color (X) = White then 'K' else 'k'));
 
+      --  Natural'Image keeps the leading space of a positive value; the
+      --  protocol wants the bare number. A declare expression says it
+      --  without a nested body.
       function Img (N : in Natural) return String is
-         S : constant String := Natural'Image (N);
-      begin
-         return S (S'First + 1 .. S'Last);
-      end Img;
+        (declare S : constant String := Natural'Image (N);
+         begin S (S'First + 1 .. S'Last));
    begin
       Emit (" +---+---+---+---+---+---+---+---+");
       for Rank in reverse 0 .. 7 loop
@@ -498,11 +499,12 @@ package body BBChess.Protocol is
          Emit (Pad ("  " & Label) & Signed (Value));
       end Row;
 
+      --  Natural'Image keeps the leading space of a positive value; the
+      --  protocol wants the bare number. A declare expression says it
+      --  without a nested body.
       function Img (N : in Natural) return String is
-         S : constant String := Natural'Image (N);
-      begin
-         return S (S'First + 1 .. S'Last);
-      end Img;
+        (declare S : constant String := Natural'Image (N);
+         begin S (S'First + 1 .. S'Last));
    begin
       Emit ("Static: " & Signed (Total) & " (White's point of view, phase "
             & Img (Game_Phase (Pos)) & "/100)");

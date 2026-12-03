@@ -4231,3 +4231,71 @@ Documentation mise à jour : `README`/`README-fr`, `CONTRIBUTING` (les deux),
 `src/doc/README-*`, `src/doc/build-and-cpu-*` (les quatre lignes de
 commutateurs), `docs/10-build-arm64-*` et le cross-build de la CI portent
 `-gnat2022` ; prérequis annoncé : **GNAT 13 ou plus récent**.
+
+## 123. Nouveautés Ada 2022 : declare expressions, delta, agrégats itératifs
+
+Trois des quatre nouveautés demandées sont appliquées, une seule par type de
+code, chacune locale à un package.
+
+**Declare expressions (9).** Les fonctions qui déclaraient une constante
+intermédiaire puis retournaient une expression deviennent des fonctions
+d'expression avec un `declare` interne :
+
+- `Fen`, `Protocol` (deux fois), `Search.Root_Search` : le `Img` qui retire
+  l'espace de tête de `'Image` ;
+- `Search.Report` : `Img` et `Img_Nat`, dont le corps était un `if` sur la
+  chaîne de `'Image` ;
+- `Search.TT` : `Encode_Score` (borne puis repli sur 16 bits) et `Size_MB`.
+
+Même code généré : `--bench` identique au nœud près.
+
+**Agrégats delta (3).** Dans `Protocol.Handle_UCI_Go`, les affectations
+jumelles d'une même demande de recherche deviennent une seule image :
+
+```ada
+Request := (Request with delta Soft_Alloc => Alloc.Soft,
+                             Hard_Alloc => Alloc.Hard);
+```
+
+Les trois sites sont ceux de la politique d'horloge (budget nul, budget de
+1 ms du cas `Clocks.Immediate`, allocation normale). Aucun autre
+« copier puis modifier un champ » n'existe dans le code : les `Set_Derived_State`,
+les agrégats de `Undo_Info` et les entrées de TT construisent leurs valeurs de
+zéro, il n'y a pas de base à dériver. **`Search_Request` n'est donc pas
+concerné**, contrairement à ce que laissait supposer l'énoncé : la requête est
+remplie champ par champ dans des branches conditionnelles, où un agrégat delta
+serait moins lisible.
+
+**Agrégats itératifs (3).** Dans `Attacks`, les boucles d'élaboration des
+tables de sauteurs deviennent une expression chacune, et le remplissage par
+procédure à paramètre `out` devient une fonction pure :
+
+```ada
+Knight_Table := [for Square in Square_Type => Leaper (Square, Knight_Deltas)];
+King_Table   := [for Square in Square_Type => Leaper (Square, King_Deltas)];
+Pawn_Table   := [for Color in Color_Type =>
+                   [for Square in Square_Type => Pawn_Attack (Color, Square)]];
+```
+
+`Build_Leaper` (procédure, `Result : out`) devient `Leaper` (fonction), et la
+logique pions — qui était un bloc `declare` de trente lignes au milieu de la
+boucle — devient `Pawn_Attack`. Les tables restent des variables du spec (leur
+interface ne bouge pas) mais leur contenu est désormais une seule expression.
+Validation décisive ici : **perft 30/30**, donc les 64 entrées de chaque table
+sont identiques au bit près.
+
+**`Put_Image` : bloqué par la chaîne d'outils, pas par le code.** La norme
+2022 définit `Ada.Strings.Text_Builder` (le type `Sink` que réclame l'aspect),
+mais le runtime de **GNAT 13.3.0** ne le livre pas : la compilation répond
+`"Ada.Strings.Text_Builder" is not a predefined library unit`. Seul
+`Ada.Strings.Text_Buffers` (l'extension GNAT pré-norme, renommée en
+`Text_Builder` à partir de GNAT 14) est présent. Faire dépendre le moteur de
+cette unité le condamnerait à ne plus compiler sur GNAT 14, alors que la CI est
+épinglée à GNAT 13.2 : la migration s'arrête donc là sur ce point, sans
+substitut maison. Les rendus texte restent `Notation.To_String` et
+`Fen.To_String`, et le protocole n'est pas touché.
+
+Preuves pour l'ensemble de l'étape : self-tests **337/337** (checked, debug) et
+**324/324** (release, portable), `--bench` **467 051 / 1 809 934 / 4 767 382**
+identiques, perft 30/30, et **trace de surface byte-identique** au binaire
+d'avant l'étape.

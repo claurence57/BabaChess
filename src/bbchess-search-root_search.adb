@@ -15,10 +15,8 @@ separate (BBChess.Search)
                                   Move  : in Move_Type;
                                   Index : in Natural) is
       function Trim_Image (X : in Natural) return String is
-         S : constant String := Natural'Image (X);
-      begin
-         return S (S'First + 1 .. S'Last);
-      end Trim_Image;
+        (declare S : constant String := Natural'Image (X);
+         begin S (S'First + 1 .. S'Last));
    begin
       if Move = Empty_Move then
          return;

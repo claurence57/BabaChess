@@ -8,6 +8,17 @@
 
 ## Unreleased — norme Ada 2022, nettoyage des sources et contrats
 
+- **Nouveautés Ada 2022 appliquées là où elles gagnent.** Neuf expressions
+  `declare` remplacent des corps à constante intermédiaire (`Fen`, `Protocol`,
+  `Search.Report`, `Search.Root_Search`, `Search.TT`) ; trois agrégats delta
+  remplacent des affectations jumelles de la politique d'horloge de
+  `Handle_UCI_Go` ; trois agrégats itératifs remplacent les boucles
+  d'élaboration des tables de sauteurs d'`Attacks` (`Leaper` et `Pawn_Attack`
+  deviennent des fonctions pures). `Put_Image` est **bloqué** : le runtime de
+  GNAT 13.3 ne fournit pas `Ada.Strings.Text_Builder`, et dépendre de
+  l'extension pré-norme `Text_Buffers` casserait la compilation sur GNAT 14.
+  Preuves : benches identiques au nœud près, perft 30/30, trace de surface UCI
+  byte-identique.
 - **Norme Ada 2022.** Les quatre modes de `babachess.gpr` passent de
   `-gnat2012` à `-gnat2022` (GNAT 13 minimum). Seul changement de code exigé :
   les 179 agrégats de tableau écrits `(...)`, obsolètes en 2022 (`-gnatwj`),

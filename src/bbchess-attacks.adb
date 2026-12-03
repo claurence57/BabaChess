@@ -115,8 +115,8 @@ package body BBChess.Attacks is
    -- Leapers --
    -------------
 
-   procedure Build_Leaper
-     (Result : out Bitboard; From : in Square_Type; Deltas : in Delta_Array)
+   function Leaper (From : in Square_Type; Deltas : in Delta_Array)
+     return Bitboard
    is
       Acc : Bitboard := 0;
    begin
@@ -130,8 +130,27 @@ package body BBChess.Attacks is
             end if;
          end;
       end loop;
-      Result := Acc;
-   end Build_Leaper;
+      return Acc;
+   end Leaper;
+
+   --  Pawn attacks of Square for Color: the two forward diagonals, empty on
+   --  the last rank of each side.
+   function Pawn_Attack (Color : in Color_Type; Square : in Square_Type)
+     return Bitboard
+   is
+      F : constant Integer := Integer (File_Of (Square));
+      R : constant Integer := Integer (Rank_Of (Square));
+      Acc : Bitboard := 0;
+      --  White moves up the ranks (+1), Black moves down (-1).
+      DF : constant Integer := (if Color = White then 1 else -1);
+   begin
+      for S in -1 .. 1 loop
+         if S /= 0 and then In_Board (F + S, R + DF) then
+            Acc := Acc or Bit (Square_Of (F + S, R + DF));
+         end if;
+      end loop;
+      return Acc;
+   end Pawn_Attack;
 
    ---------------------
    -- PEXT table build --
@@ -220,32 +239,11 @@ begin
       Build_Bishop_Table (Square);
    end loop;
 
-   -- Leaper tables.
-   for Square in Square_Type loop
-      Build_Leaper (Knight_Table (Square), Square, Knight_Deltas);
-      Build_Leaper (King_Table (Square), Square, King_Deltas);
-
-      -- Pawn attacks: White moves up the ranks (+1), Black moves down (-1).
-      declare
-         F : constant Integer := Integer (File_Of (Square));
-         R : constant Integer := Integer (Rank_Of (Square));
-         White_Pawn_Acc : Bitboard := 0;
-         Black_Pawn_Acc : Bitboard := 0;
-      begin
-         for DF in -1 .. 1 loop
-            if DF /= 0 then
-               if In_Board (F + DF, R + 1) then
-                  White_Pawn_Acc := White_Pawn_Acc or Bit (Square_Of (F + DF, R + 1));
-               end if;
-               if In_Board (F + DF, R - 1) then
-                  Black_Pawn_Acc := Black_Pawn_Acc or Bit (Square_Of (F + DF, R - 1));
-               end if;
-            end if;
-         end loop;
-         Pawn_Table (White, Square) := White_Pawn_Acc;
-         Pawn_Table (Black, Square) := Black_Pawn_Acc;
-      end;
-   end loop;
+   -- Leaper tables, one iterative aggregate each.
+   Knight_Table := [for Square in Square_Type => Leaper (Square, Knight_Deltas)];
+   King_Table   := [for Square in Square_Type => Leaper (Square, King_Deltas)];
+   Pawn_Table   := [for Color in Color_Type =>
+                      [for Square in Square_Type => Pawn_Attack (Color, Square)]];
 
    -- File masks.
    for R in 0 .. 7 loop

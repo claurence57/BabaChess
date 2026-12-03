@@ -116,17 +116,13 @@ package body BBChess.Search.Report is
 
       --  'Image without its leading blank ("5", "-5").
       function Img (X : Score_Type) return String is
-         S : constant String := Score_Type'Image (X);
-      begin
-         return (if S (S'First) = ' ' then S (S'First + 1 .. S'Last) else S);
-      end Img;
+        (declare S : constant String := Score_Type'Image (X);
+         begin (if S (S'First) = ' ' then S (S'First + 1 .. S'Last) else S));
 
       --  Same for a Natural (the "hashfull" occupancy, per mille).
       function Img_Nat (X : Natural) return String is
-         S : constant String := Natural'Image (X);
-      begin
-         return (if S (S'First) = ' ' then S (S'First + 1 .. S'Last) else S);
-      end Img_Nat;
+        (declare S : constant String := Natural'Image (X);
+         begin (if S (S'First) = ' ' then S (S'First + 1 .. S'Last) else S));
 
       procedure Append_Mate (Positive_Mate : in Boolean; Plies : in Score_Type) is
          M : constant Score_Type :=

@@ -99,11 +99,9 @@ package body BBChess.Search.TT is
 
    --  Data field encoding / decoding.
    function Encode_Score (S : Score_Type) return Bitboard is
-      V : constant Integer :=
+     (declare V : constant Integer :=
         Integer'Max (-32_768, Integer'Min (32_767, Integer (S)));
-   begin
-      return Bitboard (V mod 65_536);
-   end Encode_Score;
+      begin Bitboard (V mod 65_536));
    pragma Inline (Encode_Score);
 
    function Make_Data (Move : Packed_Move; Score : Score_Type;
@@ -276,11 +274,9 @@ package body BBChess.Search.TT is
    end Set_Size;
 
    function Size_MB return Natural is
-      -- Run-time sized table: TT_Size entries of TT_Entry bytes.
-      Bytes : constant Natural := TT_Size * (TT_Entry'Size / 8);
-   begin
-      return Bytes / (1024 * 1024);
-   end Size_MB;
+     (declare Bytes : constant Natural := TT_Size * (TT_Entry'Size / 8);
+      --  Run-time sized table: TT_Size entries of TT_Entry bytes.
+      begin Bytes / (1024 * 1024));
 
    --  Per-mille occupancy of the table by entries written during the current
    --  search generation (the "hashfull" figure UCI reports). Sampled every
