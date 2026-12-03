@@ -5,9 +5,10 @@ Two sources, one output format. Only the first is implemented; the second is
 the engine policy and is deliberately left open until its margin has been
 measured (see book/README.md).
 
-  --from-pgn FILE   Games, filtered and weighted by frequency. Keeps the moves
-                    of games whose side-to-move did not lose, drops positions
-                    seen in fewer than --min-games games, stops at --max-ply.
+  --from-pgn FILE   Games, filtered and weighted by frequency. Keeps every
+                    move up to --max-ply (both colours unless
+                    --drop-losing-side), drops (position, move) pairs seen in
+                    fewer than --min-games games.
   --from-seeds      Seeds + engine evaluation: for every position reachable
                     from the seeds, keep the moves within --margin centipawns
                     of the best and weight them by that margin. NOT IMPLEMENTED.
@@ -44,8 +45,15 @@ def polyglot_move(board: chess.Board, move: chess.Move) -> int:
     return (promotion << 12) | (move.from_square << 6) | move.to_square
 
 
-def from_pgn(path: str, max_ply: int, min_games: int) -> Counter:
-    """Count (position key, move) occurrences over games the mover did not lose."""
+def from_pgn(path: str, max_ply: int, min_games: int,
+             drop_losing_side: bool) -> Counter:
+    """Count (position key, move) occurrences over the games' opening moves.
+
+    By default every move up to max_ply counts, both colours: a game won by
+    White is no evidence that Black's moves were bad, and dropping the losing
+    side empties the book of half its lines. --drop-losing-side is there for
+    the experiment, not as the default.
+    """
     counts: Counter = Counter()
     games = positions = 0
     with open(path, encoding="utf-8", errors="replace") as handle:
@@ -61,8 +69,9 @@ def from_pgn(path: str, max_ply: int, min_games: int) -> Counter:
                     break
                 positions += 1
                 mover = board.turn
-                lost = (result == "1-0" and mover == chess.BLACK) or \
-                       (result == "0-1" and mover == chess.WHITE)
+                lost = drop_losing_side and (
+                    (result == "1-0" and mover == chess.BLACK) or
+                    (result == "0-1" and mover == chess.WHITE))
                 if not lost and board.is_legal(move):
                     counts[(chess.polyglot.zobrist_hash(board),
                             polyglot_move(board, move))] += 1
@@ -96,6 +105,9 @@ def main() -> int:
     parser.add_argument("--min-games", type=int, default=2)
     parser.add_argument("--margin", type=int, default=30,
                         help="centipawns, for the (unimplemented) seeds policy")
+    parser.add_argument("--drop-losing-side", action="store_true",
+                        help="also drop the moves of the side that lost the "
+                             "game (experiment; off by default)")
     args = parser.parse_args()
 
     if args.from_seeds:
@@ -114,7 +126,8 @@ def main() -> int:
         print(f"error: {args.from_pgn} not found", file=sys.stderr)
         return 1
 
-    counts = from_pgn(args.from_pgn, args.max_ply, args.min_games)
+    counts = from_pgn(args.from_pgn, args.max_ply, args.min_games,
+                      args.drop_losing_side)
     if not counts:
         print("error: no move was kept -- check the PGN and --max-ply",
               file=sys.stderr)

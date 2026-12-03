@@ -22,6 +22,7 @@ the engine itself be the final judge of what the book contains.
 | `make_book.py` | generator (PGN source implemented; seeds+eval source pending) |
 | `check_book.py` | validator: structure, then legality of every reachable move |
 | `report.py` | depth/branching/diversity report — for measurement, not Elo |
+| `selftest.sh` | hermetic round-trip (generate → validate → known moves), run by CI |
 
 ## The format, in one paragraph
 
@@ -60,10 +61,13 @@ Requires `python-chess` (the project venv: `~/.venvs/chess`).
 
 ## Two sources, one generator interface
 
-- **PGN** (`--from-pgn`) — implemented. Keeps the moves of games whose
-  side-to-move did not lose, up to `--max-ply`, weights by frequency, drops
-  positions seen in fewer than `--min-games` games. This is the "human openings"
-  policy: sound, but it inherits the style of whoever played the games.
+- **PGN** (`--from-pgn`) — implemented. Keeps every move up to `--max-ply`
+  (both colours: a game won by White is no evidence that Black's moves were
+  bad, and dropping the losing side empties half the book), weights by
+  frequency and drops `(position, move)` pairs seen in fewer than
+  `--min-games` games. `--drop-losing-side` is an opt-in experiment, not the
+  default. This is the "human openings" policy: sound, but it inherits the
+  style of whoever played the games.
 - **Seeds + evaluation** (`--from-seeds`) — **not implemented yet**. The
   intended policy: for every position reached from `seeds.epd`, evaluate the
   candidate moves at a fixed depth and keep those within a centipawn margin of

@@ -44,6 +44,14 @@ jobs:
       - name: Style check (column limit, tabs, trailing blanks)
         run: python3 scripts/check_style.py
 
+      # The book tooling lives outside the engine build; run its hermetic
+      # round-trip so a broken generator or validator cannot land silently.
+      - name: Book tooling (generate, validate, known moves)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/bookvenv"
+          "$RUNNER_TEMP/bookvenv/bin/pip" install --quiet chess==1.11.2
+          book/selftest.sh "$RUNNER_TEMP/bookvenv/bin/python"
+
       # -cargs:ada -gnatwe turns every Ada warning into an error, so this step
       # fails on the first warning (debug already carries -gnatwa -gnatVa).
       - name: Build debug (warnings as errors)
