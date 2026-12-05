@@ -110,7 +110,8 @@ software PEXT, ~25% slower). Pick **one**:
 
 Verify integrity against the published `SHA256SUMS`. Each archive contains the
 binary, `LICENSE`, `NOTICE.md`, `src/fathom/LICENSE`, `README.md`, `README-fr.md`,
-`RELEASE_NOTES_<version>.md` and the bundled book at `books/book.bin`.
+`release_notes-<major>.x/RELEASE_NOTES_<version>.md` and the bundled book at
+`books/book.bin`.
 
 > **Note.** The historical `bb-1.0` / `bb-2.0` tags belong to AdaChess-BB
 > **before** the fork and are not part of BabaChess's numbering; BabaChess

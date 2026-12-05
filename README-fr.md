@@ -119,7 +119,8 @@ x86-64, PEXT logiciel, ~25 % plus lent). Choisir **une** :
 
 Vérifiez l'intégrité par rapport au fichier `SHA256SUMS` publié. Chaque archive
 contient le binaire, `LICENSE`, `NOTICE.md`, `src/fathom/LICENSE`, `README.md`,
-`README-fr.md`, `RELEASE_NOTES_<version>.md` et le livre intégré à `books/book.bin`.
+`README-fr.md`, `release_notes-<major>.x/RELEASE_NOTES_<version>.md` et le livre
+intégré à `books/book.bin`.
 
 > **Remarque.** Les étiquettes historiques `bb-1.0` / `bb-2.0` appartiennent à
 > AdaChess-BB **avant** le fork et ne font pas partie de la numérotation de

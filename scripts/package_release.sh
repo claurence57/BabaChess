@@ -18,10 +18,22 @@
 #
 # Writes the archive and a sibling <archive>.sha256 sidecar (portable, no
 # line-ending ambiguity when the artifacts are concatenated in CI).
+#
+# The release notes come from release_notes-<major>.x/ and are copied to the
+# archive root; --check-notes VERSION prints the path the rule resolves to.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUTDIR="$ROOT/dist"
+
+# Release notes live in a directory per major line: 1.6.2 ->
+# release_notes-1.x/RELEASE_NOTES_1.6.2.md, 2.0.0 ->
+# release_notes-2.x/RELEASE_NOTES_2.0.0.md. One rule for every branch, so a
+# 1.x fix release cut from the 2.x branch still finds its notes.
+notes_path() {
+  local version="$1"
+  printf 'release_notes-%s.x/RELEASE_NOTES_%s.md\n' "${version%%.*}" "$version"
+}
 VERSION=""
 OS=""
 BUILD=""
@@ -36,6 +48,13 @@ while [ $# -gt 0 ]; do
     --version) VERSION="$2"; shift 2 ;;
     --book) BOOK="$2"; shift 2 ;;
     --outdir) OUTDIR="$2"; shift 2 ;;
+    # Test entry point: print the notes path for a version and say whether it
+    # exists. Lets the packaging rule be checked without building anything.
+    --check-notes)
+        NOTES="$ROOT/$(notes_path "$2")"
+        echo "$NOTES"
+        [ -f "$NOTES" ] || { echo "missing: $NOTES" >&2; exit 1; }
+        exit 0 ;;
     -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
@@ -62,7 +81,9 @@ cp "$ROOT/NOTICE.md" "$STAGE/NOTICE.md"
 cp "$ROOT/README.md" "$STAGE/README.md"
 cp "$ROOT/README-fr.md" "$STAGE/README-fr.md"
 cp "$ROOT/CONTRIBUTING.md" "$STAGE/CONTRIBUTING.md"
-cp "$ROOT/RELEASE_NOTES_${VERSION}.md" "$STAGE/RELEASE_NOTES_${VERSION}.md"
+NOTES="$ROOT/$(notes_path "$VERSION")"
+[ -f "$NOTES" ] || { echo "release notes not found: $NOTES" >&2; exit 1; }
+cp "$NOTES" "$STAGE/RELEASE_NOTES_${VERSION}.md"
 cp "$ROOT/src/fathom/LICENSE" "$STAGE/src/fathom/LICENSE"
 # The general bilingual guide (docs/) and the technical reference (src/doc/)
 # are shipped so the archive is self-contained.

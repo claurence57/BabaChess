@@ -5,13 +5,14 @@ name: Release
 # runs --selftest on each, assembles the archives, and creates a DRAFT release.
 # It never publishes: a human reviews the draft and publishes it. If a release
 # already exists for the tag (created from the web UI), its title and notes are
-# set from RELEASE_NOTES_<version>.md and the archives are attached to it.
+# set from release_notes-<major>.x/RELEASE_NOTES_<version>.md and the archives
+# are attached to it.
 # A manual run with release_tag=vX.Y.Z does the same for an existing tag.
 on:
   push:
     # Semantic versions only: the freeze tag v1.x-final is a bookmark, not a
     # release, and firing the build for it failed on a missing
-    # RELEASE_NOTES_1.x-final.md. v*.*.* matches v1.6.0 and not v1.x-final.
+    # release notes file. v*.*.* matches v1.6.0 and not v1.x-final.
     tags: [ 'v[0-9]*.[0-9]*.[0-9]*' ]
   workflow_dispatch:
     inputs:
@@ -227,19 +228,27 @@ jobs:
           VERSION="${{ github.event.inputs.version || github.ref_name }}"
           V="${VERSION#v}"
           [[ "$V" =~ ^[0-9] ]] || V="1.6.0"
+          # Notes live in a directory per major line (release_notes-1.x/,
+          # release_notes-2.x/). A tag whose notes are missing fails here,
+          # rather than publishing a release with an empty body.
+          NOTES="release_notes-${V%%.*}.x/RELEASE_NOTES_${V}.md"
+          if [ ! -f "$NOTES" ]; then
+            echo "::error::release notes not found: $NOTES"
+            exit 1
+          fi
           if gh release view "$TAG" > /dev/null 2>&1; then
             # A release already exists for this tag (e.g. created from the
             # GitHub web UI): set its title and notes, attach the archives.
             # Its draft/published state is left as it is.
             gh release edit "$TAG" \
               --title "BabaChess $V" \
-              --notes-file "RELEASE_NOTES_${V}.md"
+              --notes-file "$NOTES"
             gh release upload "$TAG" --clobber \
               artifacts/*.tar.gz artifacts/*.zip artifacts/SHA256SUMS
           else
             gh release create "$TAG" \
               --draft \
               --title "BabaChess $V" \
-              --notes-file "RELEASE_NOTES_${V}.md" \
+              --notes-file "$NOTES" \
               artifacts/*.tar.gz artifacts/*.zip artifacts/SHA256SUMS
           fi
