@@ -23,6 +23,8 @@ the engine itself be the final judge of what the book contains.
 | `check_book.py` | validator: structure, then legality of every reachable move |
 | `report.py` | depth/branching/diversity report — for measurement, not Elo |
 | `selftest.sh` | hermetic round-trip (generate → validate → known moves), run by CI |
+| `prune_book.py` | keep only the entries the book itself can reach (see "orphans") |
+| `make_seeds.py` | the engine-policy generator: MultiPV at depth D, keep moves within M |
 
 ## The format, in one paragraph
 
@@ -131,6 +133,46 @@ The `.bin` is generated, not committed (see `.gitignore`). It carries no
 attribution obligation (the games are CC0), but the recipe above is what makes
 the artifact reproducible: same months, same filter, same commit of the
 generator.
+
+## Two books, two philosophies
+
+The **frequency** book above answers "what do strong humans play". The
+**engine-policy** book (``make_seeds.py``) answers "what does BabaChess
+consider good": for each position it asks the engine for its K best moves at
+depth D (one `MultiPV` search, not K searches), keeps those within M
+centipawns of the best, weights them by how close they are, and recurses. A
+line nobody plays can enter; a popular line the engine dislikes does not.
+
+Calibration on the initial position (depth 10, MultiPV 6, four plies):
+
+| margin | positions | entries | branching |
+|---|---|---|---|
+| 15 cp | 11 | 20 | 1.8 |
+| 30 cp | 134 | 559 | 3.4 |
+
+Branching is exponential in the window: at 30 cp the tree reaches ~18 000
+positions by ply 8 and ~200 000 by ply 10, which is hours of search for a book
+the search would leave anyway. At 20 cp and ten plies the build is minutes.
+
+```bash
+python3 book/make_seeds.py --engine ./bin/babachess --out books/engine-book.bin \
+  --seeds book/seeds.epd --depth 11 --margin 20 --multipv 6 --until-ply 10
+```
+
+## Orphans
+
+A book generated with `--min-games` can keep an entry whose position the book
+itself cannot reach: the prefix move of that line was pruned, so the deeper
+entry is dead weight the engine can never play. `prune_book.py` walks from the
+seeds, exactly like the engine, and rewrites the file with only what is
+reachable. On the twelve-month book it reports 6 246 orphans (2.2 %), so the
+threshold cut a prefix somewhere; the number is a quality signal, not just a
+size one.
+
+```bash
+python3 book/prune_book.py books/book.bin --dry-run   # report only
+python3 book/prune_book.py books/book.bin --out books/book.pruned.bin
+```
 
 ## Status
 
