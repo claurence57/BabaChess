@@ -126,8 +126,14 @@ Measured on the twelve months (2024-12 .. 2025-11):
 | top line | Ruy Lopez, Berlin (…f6e4, f1e1, e4d6, f3e5, f8e7) |
 | also frequent | Grünfeld/QGD, Ruy Lopez Closed, Najdorf |
 
-The 2.2 % unreachable entries are positions that only occur past
-`Book_Max_Ply = 16`, so the engine never asks for them.
+The 2.2 % unreachable entries are orphans (see below), not depth misses: a
+walk that records the **first** ply at which each entry becomes reachable puts
+every one of the 276,333 reachable entries at ply 11 or earlier (20 at ply 0,
+352 at ply 1, … 61,094 at ply 11, and nothing beyond). The book is a tree of
+depth 11 by construction (`--max-ply 12`), so the engine's probe horizon of 16
+plies costs nothing: it only ever finds transpositions of positions the book
+already offers, and generating at `--max-ply 16` would add deeper theory rather
+than repair a gap.
 
 The `.bin` is generated, not committed (see `.gitignore`). It carries no
 attribution obligation (the games are CC0), but the recipe above is what makes

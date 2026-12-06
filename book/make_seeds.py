@@ -20,6 +20,7 @@ Usage:
 """
 import argparse
 import subprocess
+import time
 import sys
 from pathlib import Path
 
@@ -64,7 +65,7 @@ class Engine:
             if line.startswith(token):
                 return
 
-    def scores(self, board: chess.Board, depth: int):
+    def scores(self, board: chess.Board, depth: int, timeout: float = 60.0):
         """(best score, {uci move: score}) of the DEEPEST completed depth.
 
         The engine prints a MultiPV block per iteration, and the score of
@@ -78,7 +79,14 @@ class Engine:
         self._send(f"go depth {depth}")
         best: dict[str, int] = {}
         current: int | None = None
+        deadline = time.monotonic() + timeout
         while True:
+            if time.monotonic() > deadline:
+                # A search that overruns is reported and skipped rather than
+                # stalling the build silently (it did: one position held the
+                # engine at 100% for twenty minutes).
+                self._send("stop")
+                raise TimeoutError(board.fen())
             line = self.proc.stdout.readline()
             if not line:
                 raise RuntimeError("engine died during the search")
@@ -121,7 +129,7 @@ def polyglot_move(board: chess.Board, move: chess.Move) -> int:
 
 
 def build(engine: Engine, seeds: list[chess.Board], depth: int, margin: int,
-          until_ply: int) -> dict:
+          until_ply: int, search_timeout: float = 60.0) -> dict:
     """Entries keyed by (polyglot key, raw move), value = weight."""
     entries: dict[tuple[int, int], int] = {}
     frontier = [(board, 0) for board in seeds]
@@ -137,8 +145,15 @@ def build(engine: Engine, seeds: list[chess.Board], depth: int, margin: int,
             continue
         seen.add(fen)
         visited += 1
+        if visited % 25 == 0:
+            print(f"  ... {visited} positions, ply {ply}, "
+                  f"frontier {len(frontier)}", file=sys.stderr)
 
-        ref, scored = engine.scores(board, depth)
+        try:
+            ref, scored = engine.scores(board, depth, search_timeout)
+        except TimeoutError as exc:
+            print(f"  !! search timed out, skipped: {exc}", file=sys.stderr)
+            continue
         if not scored:
             continue
         key = chess.polyglot.zobrist_hash(board)
@@ -177,6 +192,10 @@ def main() -> int:
                         help="keep moves within this many centipawns of the best")
     parser.add_argument("--multipv", type=int, default=5)
     parser.add_argument("--until-ply", type=int, default=8)
+    parser.add_argument("--search-timeout", type=float, default=60.0,
+                        metavar="SECONDS",
+                        help="skip a position whose search overruns (a quiet "
+                             "position can explode at a fixed depth)")
     parser.add_argument("--min-games", type=int, default=0,
                         help="drop entries whose weight is below N")
     args = parser.parse_args()
@@ -185,7 +204,7 @@ def main() -> int:
     engine = Engine(args.engine, args.multipv)
     try:
         entries = build(engine, seeds, args.depth, args.margin,
-                        args.until_ply)
+                        args.until_ply, args.search_timeout)
     finally:
         engine.close()
 
