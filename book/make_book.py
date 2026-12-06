@@ -134,12 +134,33 @@ def from_pgn_stream(handle, max_ply: int, drop_losing_side: bool,
     return counts
 
 
-def write_book(counts: Counter, out: str, min_games: int) -> int:
+def shape(weights: list[int], mode: str) -> list[int]:
+    """Turn raw frequencies into the 16-bit weights the engine draws from.
+
+    freq  -- the frequency itself (the default: the book plays theory as
+             often as humans do);
+    flat  -- every entry weighs 1, so the draw is uniform and the book is
+             maximally varied (a diagnostic setting, not a strength claim);
+    sharp -- the square of the frequency, which concentrates the draw on the
+             main line and makes the opening more reproducible.
+    """
+    if mode == "flat":
+        return [1] * len(weights)
+    if mode == "sharp":
+        return [w * w for w in weights]
+    return list(weights)
+
+
+def write_book(counts: Counter, out: str, min_games: int,
+               weight_mode: str = "freq") -> int:
     """Write the counts as a sorted .bin; drop entries seen fewer than
     min_games times (a single odd game is not a book line)."""
     kept = [(key, move, weight) for (key, move), weight in counts.items()
             if weight >= min_games]
     kept.sort(key=lambda item: (item[0], item[1]))
+    shaped = shape([weight for _, _, weight in kept], weight_mode)
+    kept = [(key, move, weight) for (key, move, _), weight
+            in zip(kept, shaped)]
     scale = max((weight for _, _, weight in kept), default=1)
     factor = min(1.0, MAX_WEIGHT / scale) if scale > MAX_WEIGHT else 1.0
     Path(out).parent.mkdir(parents=True, exist_ok=True)
@@ -175,6 +196,11 @@ def main() -> int:
     parser.add_argument("--min-games", type=int, default=2)
     parser.add_argument("--margin", type=int, default=30,
                         help="centipawns, for the (unimplemented) seeds policy")
+    parser.add_argument("--weight-mode", choices=["freq", "flat", "sharp"],
+                        default="freq",
+                        help="freq: the frequency itself (default); flat: "
+                             "uniform draw; sharp: squared frequency, "
+                             "concentrated on the main line")
     parser.add_argument("--min-elo", type=int, default=0, metavar="N",
                         help="skip games whose lower-rated player is under N; "
                              "a missing or non-numeric Elo counts as 0")
@@ -217,7 +243,8 @@ def main() -> int:
         print("error: no move was kept -- check the PGN and --max-ply",
               file=sys.stderr)
         return 1
-    entries = write_book(counts, args.out, args.min_games)
+    entries = write_book(counts, args.out, args.min_games,
+                         args.weight_mode)
     print("next      : python3 book/check_book.py", args.out)
     return 0 if entries else 1
 
