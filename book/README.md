@@ -93,33 +93,44 @@ redistribution.
 
 ## Provenance of the current book
 
-Built from the **Lichess Elite Database** (https://database.nikonoel.fr), a
-CC0-derived selection of Lichess games (2500+ against 2300+, no bullet):
+Built from **twelve months** of the **Lichess Elite Database**
+(https://database.nikonoel.fr), a CC0-derived selection of Lichess games
+(2500+ against 2300+, no bullet), filtered again at **both players >= 2500**:
 
 ```bash
-# one month at a time; SAN parsing is the bottleneck (~3k moves/s), so the
-# months are counted in parallel and then merged
-python3 book/make_book.py --from-pgn m-2025-09.pgn --max-ply 12 --counts-out c-09.pkl &
-python3 book/make_book.py --from-pgn m-2025-10.pgn --max-ply 12 --counts-out c-10.pkl &
-python3 book/make_book.py --from-pgn m-2025-11.pgn --max-ply 12 --counts-out c-11.pkl &
-wait
+# one month per process: SAN parsing is the bottleneck (~3k moves/s), so the
+# months are counted in parallel and merged afterwards
+for m in 2024-12 ... 2025-11; do
+  python3 book/make_book.py --from-pgn m-$m.pgn --max-ply 12 --min-elo 2500 \
+    --counts-out c-$m.pkl &
+done; wait
 python3 book/make_book.py --counts-in c-*.pkl --min-games 3 --out books/book.bin
 make book-check && make book-report
 ```
 
-Measured on 2025-09/10/11 (733,363 candidate (position, move) pairs):
+Measured on the twelve months (2024-12 .. 2025-11):
 
 | | |
 |---|---|
-| entries | 173,397 (98,030 keys, 2.6 MiB) |
+| games read | 3,439,091 |
+| dropped below `--min-elo 2500` | 1,623,248 (47 % kept) |
+| positions counted | 21,758,780 |
+| entries | 282,579 (156,473 keys, 4.3 MiB) |
 | weights | 1 .. 65535 |
-| reachable from the start position | 169,179 distinct entries (**97.6 %**) |
-| walk | 486,518 positions, no illegal move, depth 0..16 |
-| diversity | 93 % (278 distinct lines over 300 sampled games) |
-| top lines | Ruy Lopez, French, Sicilian, Caro-Kann, QGD |
+| reachable from the start position | 276,333 distinct entries (**97.8 %**) |
+| walk | 800,389 positions, no illegal move, depth 0..16 |
+| branching | 1.63 book moves per position |
+| diversity | 94 % (282 distinct lines over 300 sampled games) |
+| top line | Ruy Lopez, Berlin (…f6e4, f1e1, e4d6, f3e5, f8e7) |
+| also frequent | Grünfeld/QGD, Ruy Lopez Closed, Najdorf |
 
-The 2.4 % unreachable entries are positions that only occur past
+The 2.2 % unreachable entries are positions that only occur past
 `Book_Max_Ply = 16`, so the engine never asks for them.
+
+The `.bin` is generated, not committed (see `.gitignore`). It carries no
+attribution obligation (the games are CC0), but the recipe above is what makes
+the artifact reproducible: same months, same filter, same commit of the
+generator.
 
 ## Status
 
