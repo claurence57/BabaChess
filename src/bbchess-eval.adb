@@ -38,6 +38,9 @@ use BBChess.Attacks;
 
 with BBChess.Eval.Tables;
 
+with BBChess.Tuning;
+use BBChess.Tuning;
+
 package body BBChess.Eval is
 
    use BBChess.Eval.Tables;

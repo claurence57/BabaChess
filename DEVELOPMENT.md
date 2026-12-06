@@ -4347,3 +4347,40 @@ Compteurs : `--selftest` passe à **326** (release, portable) et **339**
 (debug, checked) — les deux assertions ci-dessus. `--bench` identique
 (**467 051 / 1 809 934 / 4 767 382**), perft 30/30, trace de surface
 byte-identique.
+
+## 125. Un seul package pour les paramètres de tuning
+
+Les 89 scalaires réglables (36 de recherche, 53 d'évaluation) étaient répartis
+entre `BBChess.Search` (énumération, 36 défauts, deux tableaux de bornes de 36
+entrées, tous dans le corps) et `BBChess.Eval.Tables` (énumération, 53 défauts,
+une validation en `case`). Aucun fichier ne répondait à « qu'est-ce qui est
+réglable dans ce moteur, quelle est la valeur par défaut, que peut-on écrire ? ».
+
+`BBChess.Tuning` est désormais ce fichier : les trois énumérations, les
+défauts (`Search_Defaults`, `Search_Real_Defaults`, `Eval_Defaults`), les
+valeurs courantes, les bornes (`Search_Min`/`Search_Max` et, nouveauté,
+`Eval_Min`/`Eval_Max`), `Apply`, `Lookup`. C'est une feuille : elle ne dépend
+d'aucun autre package du moteur.
+
+- **Chemin chaud inchangé de forme** : `Search` et `Eval.Tables` gardent un
+  `renames` (`Search_Params`, `Search_Real_Params`, `Params`) sur les tableaux
+  de `Tuning`. Un `renames` n'introduit aucune indirection : `Search_Params
+  (S_Lmp_Base)` reste un accès indexé, et aucun texte de lecture n'a bougé.
+- **Effets de bord là où ils appartiennent** : `Set_Search_Param` demande le
+  nom et le stockage borné à `Tuning`, puis appelle `Sync_TT_Replacement` ;
+  `Set_Search_Real_Param` reconstruit la table LMR ; `Set_Param` de l'éval
+  reconstruit la PST matérielle. Rien de tout cela n'entre dans `Tuning`.
+- **Les deux validations restent distinctes, mais deviennent des données** :
+  la recherche *borne* (vérifié : `S_FUTILITY_MARGIN 999999` donne 32000), et
+  l'éval *lève* (vérifié : `P_PAWN 100000` donne
+  `CONSTRAINT_ERROR : evaluation parameter outside its allowed range`). Le
+  `case` de `Check_Param` est remplacé par les tableaux `Eval_Min`/`Eval_Max` ;
+  les trois messages distincts sont fondus en un seul, qui n'était asserté
+  nulle part.
+- **Aucune valeur recopiée à la main** : les agrégats ont été déplacés
+  verbatim par script, puis le résultat a été prouvé.
+
+Preuves : `--dump-params` **identique au binaire précédent sur ses 319 lignes**
+(noms, valeurs, ordre), `--eval-fens` identique, `--bench` **467 051 / 1 809 934
+/ 4 767 382** identiques, self-tests 326/326 et 339/339, `debug -gnatwe` muet
+sur `obj/` nettoyé.

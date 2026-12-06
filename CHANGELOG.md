@@ -27,6 +27,12 @@
   l'extension pré-norme `Text_Buffers` casserait la compilation sur GNAT 14.
   Preuves : benches identiques au nœud près, perft 30/30, trace de surface UCI
   byte-identique.
+- **Paramètres de tuning dans un seul package.** Les 89 scalaires réglables
+  passent dans `BBChess.Tuning` (énumérations, défauts, bornes, valeurs) ; la
+  recherche et l'évaluation en gardent un `renames`, donc aucun accès du chemin
+  chaud ne change et aucun nœud ne bouge. `Eval_Min`/`Eval_Max` remplacent le
+  `case` de validation de l'éval. Preuve : `--dump-params` identique sur 319
+  lignes et `--eval-fens` identique.
 - **Norme Ada 2022.** Les quatre modes de `babachess.gpr` passent de
   `-gnat2012` à `-gnat2022` (GNAT 13 minimum). Seul changement de code exigé :
   les 179 agrégats de tableau écrits `(...)`, obsolètes en 2022 (`-gnatwj`),

@@ -45,6 +45,9 @@ with BBChess.Eval.Tables;
 
 with BBChess.Test_Harness;
 
+with BBChess.Tuning;
+use BBChess.Tuning;
+
 package body BBChess.Self_Tests.Eval is
 
    procedure Assert (Condition : in Boolean; Message : in String)

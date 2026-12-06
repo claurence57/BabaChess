@@ -13,6 +13,9 @@
 
 --  Piece, board and Score_Type are use-visible through the parent's context.
 
+with BBChess.Tuning;
+use BBChess.Tuning;
+
 package BBChess.Eval.Tables is
 
    type PST_Table is array (Natural range 0 .. 7, Natural range 0 .. 7)
@@ -102,97 +105,19 @@ package BBChess.Eval.Tables is
      [0, 16, 14, 30, 48, 94, 162, 0];
 
    -- Tunable evaluation parameters (see the renames further down and the
-   -- Set_Param / Load_Params / Dump_Params interface).
-   type Param_Id is
-     (P_Pawn, P_Knight, P_Bishop, P_Rook, P_Queen,
-      P_Bishop_Pair_Op, P_Bishop_Pair_Eg,
-      P_Mobility_N, P_Mobility_B, P_Mobility_R, P_Mobility_Q,
-      P_Mobility_N_Eg, P_Mobility_B_Eg, P_Mobility_R_Eg, P_Mobility_Q_Eg,
-      P_Rook7_Op, P_Rook7_Eg, P_Rook7_King,
-      P_RookOpen_Op, P_RookOpen_Eg, P_RookSemi_Op, P_RookSemi_Eg,
-      P_RookConn_Op, P_RookConn_Eg,
-      P_Doubled_Op, P_Doubled_Eg, P_Isolated_Op, P_Isolated_Eg,
-      P_Protected_Op, P_Protected_Eg, P_Outside_Op, P_Outside_Eg,
-      P_Shield1, P_Shield2, P_Shield3, P_OpenFile, P_Storm,
-      P_Atk_N, P_Atk_B, P_Atk_R, P_Atk_Q, P_Exposed,
-      P_Threat_Pawn, P_Threat_Minor,
-      P_Passed_Rear, P_Passed_Blocked, P_PKing_Them, P_PKing_Us,
-      P_Scale_NoPawn,
-      P_Mob_Area,
-      P_KS_Lo, P_KS_Hi);
+   -- Set_Param / Load_Params / Dump_Params interface). The values themselves
+   -- live in BBChess.Tuning; this is a view of them.
 
-   type Param_Array is array (Param_Id) of Integer;
-   Params : Param_Array :=
-     [P_Pawn            => 100,
-      P_Knight          => 320,
-      P_Bishop          => 330,
-      P_Rook            => 484,
-      P_Queen           => 996,
-      P_Bishop_Pair_Op  => 26,
-      P_Bishop_Pair_Eg  => 57,
-      P_Mobility_N      => 4,
-      P_Mobility_B      => 6,
-      P_Mobility_R      => 6,
-      P_Mobility_Q      => 3,
-      --  Endgame mobility weights, tuned independently of the opening ones.
-      P_Mobility_N_Eg   => 2,
-      P_Mobility_B_Eg   => 2,
-      P_Mobility_R_Eg   => 6,
-      P_Mobility_Q_Eg   => 9,
-      P_Rook7_Op        => 3,
-      P_Rook7_Eg        => 25,
-      P_Rook7_King      => 37,
-      P_RookOpen_Op     => 40,
-      P_RookOpen_Eg     => -8,
-      P_RookSemi_Op     => 22,
-      P_RookSemi_Eg     => 16,
-      P_RookConn_Op     => 10,
-      P_RookConn_Eg     => 20,
-      P_Doubled_Op      => 20,
-      P_Doubled_Eg      => 7,
-      P_Isolated_Op     => 8,
-      P_Isolated_Eg     => 12,
-      P_Protected_Op    => 36,
-      P_Protected_Eg    => 48,
-      P_Outside_Op      => -14,
-      P_Outside_Eg      => 31,
-      P_Shield1         => 12,
-      P_Shield2         => 4,
-      P_Shield3         => -3,
-      P_OpenFile        => 8,
-      P_Storm           => -1,
-      P_Atk_N           => 12,
-      P_Atk_B           => 12,
-      P_Atk_R           => 2,
-     P_Atk_Q           => 16,
-     P_Exposed         => 4,
-     P_Threat_Pawn     => 9,
-     P_Threat_Minor    => 6,
-     --  Passed pawns: 1 = the rear pawn of a doubled passer gets no passed
-     --  bonus; Blocked = % of the row bonus kept when the stop square is
-     --  occupied (100 = no effect); king proximity to the stop square, in
-     --  eighths of a centipawn per square and per unit of the row weight.
-     P_Passed_Rear     => 1,
-     P_Passed_Blocked  => 56,
-     P_PKing_Them      => 29,
-     P_PKing_Us        => 16,
-     --
-     --  Mobility area was measured beneficial after the Texel tuning
-     --  (DEVELOPMENT.md §73) and stays enabled.
-     --
-     --  Endgame scaling, out of 64 (P_Scale_NoPawn 0 = off). A lone minor
-     --  with no pawn of its own can only win by a smothered mate, and the
-     --  position is otherwise a draw (e.g. Kieseritzky-Jaenisch); Scale_Factor
-     --  keeps a small residue when enemy pawns can still mate.
-     P_Scale_NoPawn    => 1,
-     --  1 = mobility ignores the squares attacked by enemy pawns.
-     P_Mob_Area        => 1,
-     --  King safety phase gate: full above Hi, none at or below Lo, linear
-     --  in between. Hi <= Lo is the historical hard gate at Lo.
-     P_KS_Lo           => 20,
-     P_KS_Hi           => 20];
+
+
+
 
    function Piece_Value (Kind : in Kind_Type) return Score_Type with Inline;
+   --  The tunable values live in BBChess.Tuning (defaults included); this is
+   --  the name the evaluation reads them under, and it compiles to the same
+   --  indexed load.
+   Params : Param_Array renames Tuning.Eval_Values;
+
    --  Material value of one piece kind (the tunable Params entries).
 
    function PST (Kind : in Kind_Type; Color : in Color_Type;
