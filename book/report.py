@@ -103,9 +103,20 @@ def main() -> int:
                         if d < result.max_depth)
     positions_below = sum(n for d, n in result.depth_positions.items()
                           if d < result.max_depth)
+    # Two different numbers, and they do not measure the same thing:
+    #   * per distinct position -- entries / distinct keys -- is how many
+    #     alternatives a position offers, i.e. what the engine's weighted draw
+    #     actually chooses between;
+    #   * per walk position -- entries seen / positions visited -- is diluted by
+    #     transpositions (a position met at several depths counts several times)
+    #     and by the deepest level, where the book has almost nothing left.
+    # Quoting only the second reads as "the book is narrow" when it is not:
+    # the engine book prints 1.19 there while offering 3.6 moves per position.
     if positions_below:
-        print(f"branching : {entries_below / positions_below:.2f} book moves "
-              f"per position (depths 0..{result.max_depth - 1})")
+        print(f"branching : {entries_below / positions_below:.2f} book move(s) "
+              f"per walk position (depths 0..{result.max_depth - 1}); "
+              f"{len(entries) / max(len({e.key for e in entries}), 1):.2f} "
+              f"per distinct position")
 
     games = sample_games(entries, seeds, args.max_plies, args.samples, args.seed)
     print(f"diversity : {len(games)} distinct line(s) in {args.samples} sampled "

@@ -175,15 +175,24 @@ position produced, in 77 minutes:
 | entries | 282,579 | 22,688 |
 | size | 4.3 MiB | 354 KiB |
 | depth covered | plies 0-11 | plies 0-8 |
-| branching | 1.63 | **1.19** |
+| moves per distinct position | 1.81 | **3.62** |
 | diversity | 94 % | 80 % |
 | reachable from the start | 97.8 % | **100 %** |
 | top line | Ruy Lopez Berlin | 1.e4 d5 2.exd5 e6 3.Bb5+ c6 4.dxc6 bxc6 |
 
-The engine book is thirteen times smaller and much narrower: at 20 cp the
-engine rarely has a second opinion, so most positions carry a single move. It
-is also *complete by construction* -- every entry is reachable, because the
-generator wrote exactly the tree it walked.
+The engine book is thirteen times smaller and yet **wider per position**: a
+20 cp window admits several moves at one node (3.62 against 1.81), because the
+engine's top choices are close together. What it loses is depth -- eight plies
+against eleven -- and that is why its sampled games are less varied.
+
+Note which branching figure is quoted: `report.py` prints two. "Per walk
+position" (1.19 here) is diluted by transpositions and by the deepest level,
+where the book has almost nothing left; "per distinct position" is what the
+weighted draw actually chooses between. Quoting the first alone reads as "the
+book is narrow", which is false.
+
+The book is also *complete by construction*: every entry is reachable, because
+the generator wrote exactly the tree it walked.
 
 Neither is "the" book. The human one carries the diversity a match needs and
 covers twice the plies; the engine one plays only what BabaChess believes and
