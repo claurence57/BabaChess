@@ -122,7 +122,7 @@ Measured on the twelve months (2024-12 .. 2025-11):
 | reachable from the start position | 276,333 distinct entries (**97.8 %**) |
 | walk | 800,389 positions, no illegal move, depth 0..16 |
 | branching | 1.63 book moves per position |
-| diversity | 94 % (282 distinct lines over 300 sampled games) |
+| diversity | 96 % (191 distinct lines over 200 sampled games; 94 %/282 over 300) |
 | top line | Ruy Lopez, Berlin (…f6e4, f1e1, e4d6, f3e5, f8e7) |
 | also frequent | Grünfeld/QGD, Ruy Lopez Closed, Najdorf |
 
@@ -176,7 +176,7 @@ position produced, in 77 minutes:
 | size | 4.3 MiB | 354 KiB |
 | depth covered | plies 0-11 | plies 0-8 |
 | moves per distinct position | 1.81 | **3.62** |
-| diversity | 94 % | 80 % |
+| diversity (200 sampled games) | 96 % | 80 % |
 | reachable from the start | 97.8 % | **100 %** |
 | top line | Ruy Lopez Berlin | 1.e4 d5 2.exd5 e6 3.Bb5+ c6 4.dxc6 bxc6 |
 
