@@ -50,8 +50,21 @@ def polyglot_move(board: chess.Board, move: chess.Move) -> int:
     return (promotion << 12) | (move.from_square << 6) | move.to_square
 
 
+def game_elo(game) -> int:
+    """Lowest Elo of the two players; 0 when a header is missing or not a number.
+
+    A Lichess export always carries WhiteElo/BlackElo; a hand-made PGN may not,
+    and an unknown rating is treated as "below any threshold" rather than as
+    "grandmaster", so --min-elo never keeps a game it cannot vouch for.
+    """
+    def one(name: str) -> int:
+        value = game.headers.get(name, "")
+        return int(value) if value.isdigit() else 0
+    return min(one("WhiteElo"), one("BlackElo"))
+
+
 def from_pgn(path: str, max_ply: int, min_games: int,
-             drop_losing_side: bool) -> Counter:
+             drop_losing_side: bool, min_elo: int) -> Counter:
     """Count (position key, move) occurrences over the games' opening moves.
 
     By default every move up to max_ply counts, both colours: a game won by
@@ -60,13 +73,16 @@ def from_pgn(path: str, max_ply: int, min_games: int,
     the experiment, not as the default.
     """
     counts: Counter = Counter()
-    games = positions = 0
+    games = skipped = positions = 0
     with open(path, encoding="utf-8", errors="replace") as handle:
         while True:
             game = chess.pgn.read_game(handle)
             if game is None:
                 break
             games += 1
+            if min_elo > 0 and game_elo(game) < min_elo:
+                skipped += 1
+                continue
             result = game.headers.get("Result", "*")
             board = game.board()
             for ply, move in enumerate(game.mainline_moves()):
@@ -81,19 +97,24 @@ def from_pgn(path: str, max_ply: int, min_games: int,
                     counts[(chess.polyglot.zobrist_hash(board),
                             polyglot_move(board, move))] += 1
                 board.push(move)
-    print(f"pgn       : {games} game(s), {positions} position(s) read")
+    print(f"pgn       : {games} game(s) read, {skipped} below --min-elo, "
+          f"{positions} position(s)")
     return counts
 
 
-def from_pgn_stream(handle, max_ply: int, drop_losing_side: bool) -> Counter:
+def from_pgn_stream(handle, max_ply: int, drop_losing_side: bool,
+                    min_elo: int) -> Counter:
     """Same policy as from_pgn, reading a stream (stdin, zstd -dc output)."""
     counts: Counter = Counter()
-    games = positions = 0
+    games = skipped = positions = 0
     while True:
         game = chess.pgn.read_game(handle)
         if game is None:
             break
         games += 1
+        if min_elo > 0 and game_elo(game) < min_elo:
+            skipped += 1
+            continue
         result = game.headers.get("Result", "*")
         board = game.board()
         for ply, move in enumerate(game.mainline_moves()):
@@ -108,7 +129,8 @@ def from_pgn_stream(handle, max_ply: int, drop_losing_side: bool) -> Counter:
                 counts[(chess.polyglot.zobrist_hash(board),
                         polyglot_move(board, move))] += 1
             board.push(move)
-    print(f"pgn       : {games} game(s), {positions} position(s) read (stream)")
+    print(f"pgn       : {games} game(s) read, {skipped} below --min-elo, "
+          f"{positions} position(s) (stream)")
     return counts
 
 
@@ -153,6 +175,9 @@ def main() -> int:
     parser.add_argument("--min-games", type=int, default=2)
     parser.add_argument("--margin", type=int, default=30,
                         help="centipawns, for the (unimplemented) seeds policy")
+    parser.add_argument("--min-elo", type=int, default=0, metavar="N",
+                        help="skip games whose lower-rated player is under N; "
+                             "a missing or non-numeric Elo counts as 0")
     parser.add_argument("--drop-losing-side", action="store_true",
                         help="also drop the moves of the side that lost the "
                              "game (experiment; off by default)")
@@ -172,10 +197,10 @@ def main() -> int:
             return 1
         if args.from_pgn == "-":
             counts = from_pgn_stream(sys.stdin, args.max_ply,
-                                     args.drop_losing_side)
+                                     args.drop_losing_side, args.min_elo)
         else:
             counts = from_pgn(args.from_pgn, args.max_ply, args.min_games,
-                              args.drop_losing_side)
+                              args.drop_losing_side, args.min_elo)
     else:
         parser.print_usage()
         print("error: give --from-pgn FILE, - for stdin, or --counts-in FILE...",

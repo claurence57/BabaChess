@@ -61,7 +61,11 @@ Requires `python-chess` (the project venv: `~/.venvs/chess`).
 
 ## Two sources, one generator interface
 
-- **PGN** (`--from-pgn`) — implemented. Keeps every move up to `--max-ply`
+- **PGN** (`--from-pgn`) — implemented, with `--min-elo N` keeping only games
+  whose *lower*-rated player reaches N (a missing or non-numeric header counts
+  as 0, so an unknown rating never passes a threshold), and `-` reading a
+  stream (`zstd -dc dump.pgn.zst | make_book.py --from-pgn - …`) for a full
+  Lichess monthly dump. Keeps every move up to `--max-ply`
   (both colours: a game won by White is no evidence that Black's moves were
   bad, and dropping the losing side empties half the book), weights by
   frequency and drops `(position, move)` pairs seen in fewer than
