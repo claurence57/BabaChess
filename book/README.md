@@ -165,6 +165,32 @@ python3 book/make_seeds.py --engine ./bin/babachess --out books/engine-book.bin 
   --seeds book/seeds.epd --depth 11 --margin 20 --multipv 6 --until-ply 10
 ```
 
+### The engine book, built and measured
+
+The settings above (margin 20, depth 9, eight plies) against the initial
+position produced, in 77 minutes:
+
+| | human book (12 months) | engine book |
+|---|---|---|
+| entries | 282,579 | 22,688 |
+| size | 4.3 MiB | 354 KiB |
+| depth covered | plies 0-11 | plies 0-8 |
+| branching | 1.63 | **1.19** |
+| diversity | 94 % | 80 % |
+| reachable from the start | 97.8 % | **100 %** |
+| top line | Ruy Lopez Berlin | 1.e4 d5 2.exd5 e6 3.Bb5+ c6 4.dxc6 bxc6 |
+
+The engine book is thirteen times smaller and much narrower: at 20 cp the
+engine rarely has a second opinion, so most positions carry a single move. It
+is also *complete by construction* -- every entry is reachable, because the
+generator wrote exactly the tree it walked.
+
+Neither is "the" book. The human one carries the diversity a match needs and
+covers twice the plies; the engine one plays only what BabaChess believes and
+costs 354 KiB. Which one ships is a decision about what the book is for:
+opening variety (human) or a reproducible, engine-consistent opening
+(engine).
+
 ## Orphans
 
 A book generated with `--min-games` can keep an entry whose position the book
