@@ -1,6 +1,6 @@
 # AGENTS.md — BabaChess
 
-**BabaChess** is a bitboard chess engine written in **Ada 2012**. It is a **fork
+**BabaChess** is a bitboard chess engine written in **Ada 2022**. It is a **fork
 of [AdaChess](https://github.com/adachess/AdaChess)**, derived from AdaChess's
 bitboard engine. BabaChess is now the **sole development target**.
 
@@ -32,7 +32,7 @@ gprbuild -P babachess.gpr -XMode=portable     # -> ./bin/babachess
 gprbuild -P babachess.gpr -XMode=debug        # -> ./bin/babachess
 ```
 
-- Toolchain: GNAT Ada 2012 + `gprbuild`. Modes: `release` (default), `checked`,
+- Toolchain: GNAT 13 or newer, Ada 2022 + `gprbuild`. Modes: `release` (default), `checked`,
   `debug`, `portable`.
 - `release` compiles with `-mpopcnt -mbmi -mbmi2` and inlines `_pext_u64` (PEXT)
   for sliding attacks — it requires a CPU with BMI2/POPCNT. `portable` drops
@@ -54,7 +54,7 @@ gprbuild -P babachess.gpr -XMode=debug        # -> ./bin/babachess
 ## Test & verify (no test framework; CI runs in GitHub Actions)
 
 ```bash
-./bin/babachess --selftest    # 324 checks (337 with assertions): perft 1-5,
+./bin/babachess --selftest    # 326 checks (339 with assertions): perft 1-5,
                                  # Zobrist, packed moves, FEN validation, search,
                                  # repetition, SEE, evaluation, Polyglot,
                                  # protocol, plus two property tests (a random
