@@ -54,7 +54,7 @@ gprbuild -P babachess.gpr -XMode=debug        # -> ./bin/babachess
 ## Test & verify (no test framework; CI runs in GitHub Actions)
 
 ```bash
-./bin/babachess --selftest    # 326 checks (339 with assertions): perft 1-5,
+./bin/babachess --selftest    # 331 checks (344 with assertions): perft 1-5,
                                  # Zobrist, packed moves, FEN validation, search,
                                  # repetition, SEE, evaluation, Polyglot,
                                  # protocol, plus two property tests (a random

@@ -8,7 +8,33 @@
 > `bin_bb/adachess_bb`). In BabaChess the sources now live in `src/` and the
 > engine builds as `babachess.gpr` → `bin/babachess`; see `NOTICE.md`.
 
-## Unreleased — norme Ada 2022, nettoyage des sources et contrats
+## 2.0.0 — 2026-12-07
+
+La 2.0 réunit trois chantiers : la migration vers **Ada 2022**, le **livre
+d'ouverture compilé dans l'exécutable**, et une passe de correction
+documentaire. Le moteur ne change pas de force mesurée ; les compteurs de
+self-test passent à **331** (release, portable) et **344** (debug, checked),
+les cinq nouveaux contrôles portant sur le livre embarqué.
+
+- **Livre d'ouverture embarqué.** `books/book.bin` n'est plus un fichier à
+  côté du binaire : ses 22 688 entrées (346 Kio, produites par le moteur
+  lui-même via `book/make_seeds.py`) sont compilées dans
+  `BBChess.Embedded_Book`, régénérables par `scripts/gen_embedded_book.py`
+  (`--check` en CI). Le chaînage est explicite : `OwnBook = false` désactive
+  tout livre ; un `BookFile` explicite qui se charge l'emporte ; un fichier
+  absent, illisible ou malformé fait basculer sur le livre embarqué, signalé
+  une fois par `info string`. Les archives continuent de fournir le `.bin`
+  comme bonus (asset séparé et `books/book.bin` dans chaque archive) pour qui
+  veut le remplacer sans rebâtir.
+- **Migration Ada 2022.** Les quatre modes compilent en `-gnat2022` (GNAT 13
+  minimum), 179 agrégats de tableau passent en `[...]`, et les nouveautés de la
+  norme sont appliquées là où elles gagnent (declare expressions, agrégats
+  delta et itératifs, `'Reduce`). Détail : §122 à §124 de `DEVELOPMENT.md`.
+- **Corrections documentaires.** `UCI_LimitStrength` était décrit comme absent
+  dans une section alors qu'il existe et est documenté dans une autre ; le
+  CHANGELOG reprend son titre ; les résidus « Ada 2012 » des documents d'état
+  sont corrigés.
+
 
 - **`'Reduce`, `Default_Initial_Condition`, `Global`.** La somme des nœuds
   Lazy SMP devient une réduction `'Reduce ("+", 0)` (et la boucle ne garde que
@@ -16,8 +42,7 @@
   `Derived_State` et `Global => null` sur les quatre lecteurs d'état dérivé :
   **GNAT 13.3 accepte les deux sans les contrôler** (un prédicat violé
   délibérément ne produit aucune erreur, même avec `-gnata`), donc deux
-  assertions de self-test exercent l'invariant à l'exécution. Compteurs :
-  **326** et **339**.
+  assertions de self-test exercent l'invariant à l'exécution.
 - **Nouveautés Ada 2022 appliquées là où elles gagnent.** Neuf expressions
   `declare` remplacent des corps à constante intermédiaire (`Fen`, `Protocol`,
   `Search.Report`, `Search.Root_Search`, `Search.TT`) ; trois agrégats delta
