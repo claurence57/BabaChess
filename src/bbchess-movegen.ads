@@ -29,15 +29,24 @@ package BBChess.Movegen is
    --  is safe because no element is read before it is written.
    pragma Suppress_Initialization (Move_List);
 
+   --  The postcondition every generator shares: the prefix 1 .. Count holds
+   --  moves whose squares are valid. Written once so the four generators
+   --  cannot drift apart.
+   --  Ghost: the function exists for the contracts only, so it belongs to the
+   --  assertion-level view of the unit and is not compiled into a build made
+   --  with assertions off. Keep it free of side effects and of dependencies
+   --  the contracts would not otherwise need.
+   function Squares_Valid (Moves : Move_List; Count : Natural) return Boolean
+     is (Count <= Moves'Length
+         and then (for all I in 1 .. Count =>
+                      Moves (I).From'Valid and then Moves (I).To'Valid))
+     with Ghost, Inline;
+
    procedure Generate_Legal_Moves
      (Position : in Position_Type;
       Moves    : out Move_List;
       Count    : out Natural)
-     with Post => Count <= Moves'Length
-                  and then
-                    (for all I in 1 .. Count =>
-                       Moves (I).From'Valid
-                       and then Moves (I).To'Valid);
+     with Post => Squares_Valid (Moves, Count);
    -- Fill Moves (1..Count) with every legal move of the side to move.
    -- The squares of each move are in 0..63 by their own type; stating it
    -- here documents the generator's output domain (the exhaustive "every
@@ -49,11 +58,7 @@ package BBChess.Movegen is
       Moves    : out Move_List;
       Count    : out Natural;
       In_Check : out Boolean)
-     with Post => Count <= Moves'Length
-                  and then
-                    (for all I in 1 .. Count =>
-                       Moves (I).From'Valid
-                       and then Moves (I).To'Valid);
+     with Post => Squares_Valid (Moves, Count);
    -- Same, also reporting whether the side to move is in check (computed
    -- anyway by the generator, so this avoids a second check test).
 
@@ -61,11 +66,7 @@ package BBChess.Movegen is
      (Position : in Position_Type;
       Moves    : out Move_List;
       Count    : out Natural)
-     with Post => Count <= Moves'Length
-                  and then
-                    (for all I in 1 .. Count =>
-                       Moves (I).From'Valid
-                       and then Moves (I).To'Valid);
+     with Post => Squares_Valid (Moves, Count);
    -- Fill Moves with the legal tactical moves only (captures, en passant,
    -- promotions). Cheaper than the full generator: used by quiescence.
 
@@ -74,17 +75,13 @@ package BBChess.Movegen is
       Moves    : out Move_List;
       Count    : out Natural;
       Not_In_Check : in Boolean)
-     with Post => Count <= Moves'Length
-                  and then
-                    (for all I in 1 .. Count =>
-                       Moves (I).From'Valid
-                       and then Moves (I).To'Valid);
+     with Post => Squares_Valid (Moves, Count);
    -- Same, but the caller asserts the side to move is not in check, so the
    -- generator skips the check-detection lookup. Callers must have actually
    -- established it (an incorrect guess would generate illegal evasions).
 
    function King_In_Check (Position : in Position_Type; Color : in Color_Type)
-     return Boolean;
+     return Boolean with Inline;
    -- True when the king of the given color is attacked by the opponent.
 
    function Gives_Check (Position : in Position_Type;
@@ -99,11 +96,11 @@ package BBChess.Movegen is
 
    function Is_Attacked (Position : in Position_Type;
                          Square   : in Square_Type;
-                         By       : in Color_Type) return Boolean;
+                         By       : in Color_Type) return Boolean with Inline;
    -- True when Square is attacked by any piece of color By.
 
    function Pin_Mask (Position : in Position_Type; Color : in Color_Type)
-     return Bitboard;
+     return Bitboard with Inline;
    -- Bitboard of the pieces of Color that are absolutely pinned: they stand
    -- between their own king and an enemy slider of matching direction, so
    -- they cannot legally move off the pin line.
@@ -118,8 +115,5 @@ package BBChess.Movegen is
    --  counterpart is BBChess.Notation.From_String.
 
    --  Hot helpers: inline the wrappers into the move generator and search.
-   pragma Inline (King_In_Check);
-   pragma Inline (Is_Attacked);
-   pragma Inline (Pin_Mask);
 
 end BBChess.Movegen;

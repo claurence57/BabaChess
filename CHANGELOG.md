@@ -1,12 +1,166 @@
-# Changelog — AdaChess-BB
+# Changelog — BabaChess
 
+> Titled *Changelog — AdaChess-BB* before the fork was named.
+>
 > **BabaChess is a fork of [AdaChess](https://github.com/adachess/AdaChess).**
 > The entries below are the **historical** changelog inherited from AdaChess, and
 > keep the pre-fork names they were written with (`src_bb/`, `adachess_bb.gpr`,
 > `bin_bb/adachess_bb`). In BabaChess the sources now live in `src/` and the
 > engine builds as `babachess.gpr` → `bin/babachess`; see `NOTICE.md`.
 
-## Unreleased — durcissement : horloge, FEN strict, ressources et contrats
+## 2.0.0 — 2026-12-07
+
+La 2.0 réunit trois chantiers : la migration vers **Ada 2022**, le **livre
+d'ouverture compilé dans l'exécutable**, et une passe de correction
+documentaire. Le moteur ne change pas de force mesurée ; les compteurs de
+self-test passent à **331** (release, portable) et **344** (debug, checked),
+les cinq nouveaux contrôles portant sur le livre embarqué.
+
+- **Livre d'ouverture embarqué.** `books/book.bin` n'est plus un fichier à
+  côté du binaire : ses 22 688 entrées (363 008 octets, 354,5 Kio, produites par le moteur
+  lui-même via `book/make_seeds.py`) sont compilées dans
+  `BBChess.Embedded_Book`, régénérables par `scripts/gen_embedded_book.py`
+  (`--verify-unit` en CI : la table doit correspondre au condensat que son
+  en-tête déclare, sans avoir besoin du `.bin`). Le chaînage est explicite : `OwnBook = false` désactive
+  tout livre ; un `BookFile` explicite qui se charge l'emporte ; un fichier
+  absent, illisible ou malformé fait basculer sur le livre embarqué, signalé
+  une fois par `info string`. Les archives continuent de fournir le `.bin`
+  comme bonus (asset séparé et `books/book.bin` dans chaque archive) pour qui
+  veut le remplacer sans rebâtir.
+- **Migration Ada 2022.** Les quatre modes compilent en `-gnat2022` (GNAT 13
+  minimum), 179 agrégats de tableau passent en `[...]`, et les nouveautés de la
+  norme sont appliquées là où elles gagnent (declare expressions, agrégats
+  delta et itératifs, `'Reduce`). Détail : §122 à §124 de `DEVELOPMENT.md`.
+- **Corrections documentaires.** `UCI_LimitStrength` était décrit comme absent
+  dans une section alors qu'il existe et est documenté dans une autre ; le
+  CHANGELOG reprend son titre ; les résidus « Ada 2012 » des documents d'état
+  sont corrigés.
+
+
+- **`'Reduce`, `Default_Initial_Condition`, `Global`.** La somme des nœuds
+  Lazy SMP devient une réduction `'Reduce ("+", 0)` (et la boucle ne garde que
+  la sélection du meilleur coup). `Default_Initial_Condition` sur
+  `Derived_State` et `Global => null` sur les quatre lecteurs d'état dérivé :
+  **GNAT 13.3 accepte les deux sans les contrôler** (un prédicat violé
+  délibérément ne produit aucune erreur, même avec `-gnata`), donc deux
+  assertions de self-test exercent l'invariant à l'exécution.
+- **Nouveautés Ada 2022 appliquées là où elles gagnent.** Neuf expressions
+  `declare` remplacent des corps à constante intermédiaire (`Fen`, `Protocol`,
+  `Search.Report`, `Search.Root_Search`, `Search.TT`) ; trois agrégats delta
+  remplacent des affectations jumelles de la politique d'horloge de
+  `Handle_UCI_Go` ; trois agrégats itératifs remplacent les boucles
+  d'élaboration des tables de sauteurs d'`Attacks` (`Leaper` et `Pawn_Attack`
+  deviennent des fonctions pures). `Put_Image` est **bloqué** : le runtime de
+  GNAT 13.3 ne fournit pas `Ada.Strings.Text_Builder`, et dépendre de
+  l'extension pré-norme `Text_Buffers` casserait la compilation sur GNAT 14.
+  Preuves : benches identiques au nœud près, perft 30/30, trace de surface UCI
+  byte-identique.
+- **Le livre livré est produit par le moteur.** Les archives embarquent un
+  livre généré par BabaChess lui-même (`make book-engine`, `book/make_seeds.py` :
+  coups à moins de 20 centièmes du meilleur à la profondeur 9, huit demi-coups,
+  363 008 octets, 354,5 Kio) au lieu d'un livre dérivé de parties Lichess. Aucune
+  donnée tierce, reproductible depuis le tag ; le livre humain reste
+  disponible en local. Coût : ~80 min de moteur par release.
+- **Paramètres de tuning dans un seul package.** Les 89 scalaires réglables
+  passent dans `BBChess.Tuning` (énumérations, défauts, bornes, valeurs) ; la
+  recherche et l'évaluation en gardent un `renames`, donc aucun accès du chemin
+  chaud ne change et aucun nœud ne bouge. `Eval_Min`/`Eval_Max` remplacent le
+  `case` de validation de l'éval. Preuve : `--dump-params` identique sur 319
+  lignes et `--eval-fens` identique.
+- **Norme Ada 2022.** Les quatre modes de `babachess.gpr` passent de
+  `-gnat2012` à `-gnat2022` (GNAT 13 minimum). Seul changement de code exigé :
+  les 179 agrégats de tableau écrits `(...)`, obsolètes en 2022 (`-gnatwj`),
+  passent en `[...]` dans 21 fichiers. Preuve de neutralité : self-tests
+  324/324 et 337/337, `--bench` identique au nœud près (467 051 / 1 809 934 /
+  4 767 382) et trace de surface UCI byte-identique au binaire Ada 2012.
+- **Commentaires : l'archéologie sort du code.** Les commentaires qui
+  racontaient l'état antérieur (« previous arithmetic », « used to be parsed »,
+  « the old scheme ») sont réécrits en énoncé du mécanisme ou de la garantie ;
+  l'historique concerné reste dans `DEVELOPMENT.md`. Les mentions légitimes de
+  « previous » (le coup du pli précédent, le livre déjà chargé) sont conservées.
+- **Trente fonctions d'expression.** Les fonctions dont le corps se réduisait à
+  `begin return X; end;` passent en `is (X);` (attaque, board, hash, protocole,
+  recherche, tables de test). Même code généré ; `-gnatwe` propre sur `obj/`
+  nettoyé.
+- **Contrat unifié des générateurs.** Les quatre postconditions identiques de
+  `BBChess.Movegen` deviennent une seule fonction d'expression `Squares_Valid`,
+  donc un seul endroit à corriger quand le domaine évolue.
+- **Contrats de `Make_Move` / `Unmake_Move`.** `Make_Move` gagne un
+  `Contract_Cases` par drapeau (promotion, double poussée, roques) et des
+  postconditions d'horloge (règle des 50 coups, compteur de coups) ;
+  `Unmake_Move` vérifie que la clé, le matériel et les horloges restaurés
+  égalent exactement ceux consignés dans `Undo` — c'est-à-dire que la mise à
+  jour incrémentale s'annule exactement. Coût : quelques chargements en
+  debug/checked, rien en release ; `--bench` inchangé.
+- **Piège GNAT découvert : les `Contract_Cases` sont évalués après le corps.**
+  Un contrôle de case qui lit un paramètre `in out` voit l'état *modifié* par
+  la procédure (diagnostic mené par adresse mémoire identique et valeur
+  changée). Le contrôle de la cible en passant, qui lit `Position`, est donc
+  resté dans le `Pre`, et les cases ne lisent que le paramètre `in` `Move`.
+  À retenir pour tout contrat futur : `Pre` pour l'état d'entrée, cases pour
+  les obligations portant sur des paramètres `in`.
+- **Self-tests découpés.** `bbchess-self_tests.adb` (2 203 lignes) devient une
+  façade de 58 lignes plus sept paquets enfants par domaine (Board, Position,
+  Eval, Search, Tables, Text, Smp) ; ordre d'exécution et compteurs inchangés
+  (322/335), `with`/`use` réduits au strict nécessaire.
+- **`Inline` unifié.** Aspect `with Inline` sur les déclarations des specs
+  (47 conversions), `pragma Inline` conservé dans les corps, seule orthographe
+  légale. Le conflit `Inline`/`No_Inline` conditionnel de `Board` et `Static`
+  est résolu en bloc exclusif.
+- **Test de propriété de la TT.** `Test_TT_Round_Trip` : 40 positions réelles,
+  aller-retour `Store`/`Probe` exact, seuil de profondeur, bornes `Lower`/
+  `Upper`, et légalité de tout coup rendu. Validé par sabotage.
+- **`Ghost` et `make check`.** `Squares_Valid` (postcondition partagée des
+  générateurs) est `Ghost` : elle sort des binaires sans assertions. Nouvelle
+  cible `make check` (self-tests + docs + style). Le `* 16` du MVV-LVA est
+  nommé `Mvv_Lva_Scale`.
+- **Test de propriété de l'état incrémental.** Huit positions, 120 coups
+  légaux pseudo-aléatoires chacune : clé, matériel et cohérence vérifiés après
+  chaque coup, restauration exacte du tuple d'`Undo_Info` après chaque
+  annulation. Validé par sabotage sur la clé de l'en passant.
+- **`Switch` (`Off`/`On`) et bandes d'ordre nommées.** Les quatre
+  interrupteurs UCI ne prennent plus un `Boolean` ; les six scores de
+  `Order` ont un nom.
+- **Garde de style en CI** (`scripts/check_style.py`) : 100 colonnes, pas de
+  tabulation, pas d'espace final ; table Polyglot repliée en conséquence.
+- **`Positional_Score` rend un record.** Les trois paramètres `out` (danger
+  proche, danger lointain, nombre d'attaquants) deviennent un résultat
+  `Side_Score` ; dix paramètres tombent à sept, les calculs sont inchangés et
+  les nœuds de bench identiques.
+- **Rupture 2.x dans la documentation.** Le README et le guide portent un
+  bandeau « 2.x » et renvoient à la ligne 1.x figée sur `main` ; le tag
+  `v1.x-final` marque le commit gelé, ce qui conserve l'historique 1.x sans
+  branche séparée.
+
+### Portage ARM64 (AArch64)
+
+- **Build portable.** `babachess.gpr` gagne une variable `BABA_TARGET`
+  (`x86_64` par défaut, donc une construction x86-64 directe reste inchangée) :
+  sur `aarch64` elle retire `-mpopcnt -mbmi -mbmi2`, ne définit pas `REL` et
+  laisse `bbchess-attacks.adb` importer `baba_pext` au lieu de l'intrinsèque
+  BMI2. `bbchess-bits.c` n'inclut `immintrin.h` que sous `__BMI2__`. Le
+  `Makefile` lit `uname -m`, passe `BABA_TARGET` à gprbuild et choisit
+  `-march=armv8-a` par défaut sur ARM.
+- **Table de transposition : schéma auto-vérifiant documenté comme portable.**
+  Aucun changement de code : les deux mots 64 bits `Atomic` (Data,
+  `Key_Xor = Key xor Data`) suffisent. `pragma Atomic` implique `Volatile` et
+  GNAT émet des accès séquence-cohérents (`xchg`/`mov` en x86-64, `stlr`/`ldar`
+  en AArch64) ; si les deux mots viennent de deux `Store` différents, l'équation
+  `Key_Xor xor Data = Key` force `Data` à être la charge publiée par l'écriture
+  de `Key_Xor`, donc aucune paire étrangère ne peut être acceptée sur un modèle
+  mémoire faible. Le commentaire « x86-64 TSO uniquement » est corrigé.
+- **Validation croisée.** `gnat-13-aarch64-linux-gnu` + qemu-user : binaire
+  AArch64 réel, `--selftest` 322/322, perft départ 20/400/8 902/197 281/
+  4 865 609, roque 48/2 039/97 862, prise en passant 14/191/2 812, suite
+  30/30, `--bench` 9/12/14 aux mêmes comptes de nœuds qu'en x86-64. Fathom et
+  Polyglot ne demandent aucune retouche (endianness explicite, `memcpy` pour
+  les accès non alignés, `__builtin_popcountll`).
+- **Documentation et branches.** `docs/10-build-arm64-fr.md` / `-en.md`
+  (build natif, croisé, validation, limites) ; `main` reste la ligne 1.x figée
+  (référence x86-64, correctifs seulement) et `babachess-2.x` devient le
+  développement actif avec ARM64.
+
+### Durcissement : horloge, FEN strict, ressources et contrats
 
 - **Horloge épuisée = réponse immédiate.** Un `go` avec `wtime`/`btime` nuls ou
   un overhead supérieur au reliquat ne lance plus une recherche d'une seconde :
@@ -61,7 +215,7 @@
   **0/1000** ; benches inchangés à **467 051 / 1 809 934 / 4 767 382** nœuds
   à chaque étape.
 
-## Unreleased — plateau et évaluation statique
+### Plateau et évaluation statique
 
 - **Quatre vues cohérentes encapsulées.** `Pieces`, `All_Occ`, `Color_Occ` et
   `Squares` sont réunies dans un `Board_State` privé. Les lectures utilisent des

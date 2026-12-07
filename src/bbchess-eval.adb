@@ -38,6 +38,9 @@ use BBChess.Attacks;
 
 with BBChess.Eval.Tables;
 
+with BBChess.Tuning;
+use BBChess.Tuning;
+
 package body BBChess.Eval is
 
    use BBChess.Eval.Tables;
@@ -45,7 +48,7 @@ package body BBChess.Eval is
    -- One-bit-per-square mask of every file (used for pawn-file queries).
    type File_Mask_Table is array (Natural range 0 .. 7) of Bitboard;
    File_Mask : constant File_Mask_Table :=
-     (0 => Bit (0)  or Bit (8)  or Bit (16) or Bit (24)
+     [0 => Bit (0)  or Bit (8)  or Bit (16) or Bit (24)
             or Bit (32) or Bit (40) or Bit (48) or Bit (56),
       1 => Bit (1)  or Bit (9)  or Bit (17) or Bit (25)
             or Bit (33) or Bit (41) or Bit (49) or Bit (57),
@@ -60,12 +63,12 @@ package body BBChess.Eval is
       6 => Bit (6)  or Bit (14) or Bit (22) or Bit (30)
             or Bit (38) or Bit (46) or Bit (54) or Bit (62),
        7 => Bit (7)  or Bit (15) or Bit (23) or Bit (31)
-             or Bit (39) or Bit (47) or Bit (55) or Bit (63));
+             or Bit (39) or Bit (47) or Bit (55) or Bit (63)];
 
    -- One-bit-per-square mask of every rank (0 = rank 1 / a1..h1).
    type Rank_Mask_Table is array (Natural range 0 .. 7) of Bitboard;
    Rank_Mask : constant Rank_Mask_Table :=
-     (0 => Bit (0) or Bit (1)  or Bit (2)  or Bit (3)
+     [0 => Bit (0) or Bit (1)  or Bit (2)  or Bit (3)
             or Bit (4) or Bit (5)  or Bit (6)  or Bit (7),
       1 => Bit (8) or Bit (9)  or Bit (10) or Bit (11)
             or Bit (12) or Bit (13) or Bit (14) or Bit (15),
@@ -80,23 +83,23 @@ package body BBChess.Eval is
       6 => Bit (48) or Bit (49) or Bit (50) or Bit (51)
             or Bit (52) or Bit (53) or Bit (54) or Bit (55),
       7 => Bit (56) or Bit (57) or Bit (58) or Bit (59)
-            or Bit (60) or Bit (61) or Bit (62) or Bit (63));
+            or Bit (60) or Bit (61) or Bit (62) or Bit (63)];
 
    --  Squares on a given "own row" (see the PST row convention), used by the
    --  king-safety pawn shield: own rows 1..3 correspond to rank 1..3 for
    --  White and rank 6..4 for Black. Home_Row_Mask is own row 0 (a pawn on
    --  the back rank is the frontmost and suppresses any shield bonus).
    Shield_Row_Mask : constant array (Color_Type, 1 .. 3) of Bitboard :=
-     (White => (Rank_Mask (1), Rank_Mask (2), Rank_Mask (3)),
-      Black => (Rank_Mask (6), Rank_Mask (5), Rank_Mask (4)));
+     [White => [Rank_Mask (1), Rank_Mask (2), Rank_Mask (3)],
+      Black => [Rank_Mask (6), Rank_Mask (5), Rank_Mask (4)]];
    Home_Row_Mask : constant array (Color_Type) of Bitboard :=
-     (White => Rank_Mask (0), Black => Rank_Mask (7));
+     [White => Rank_Mask (0), Black => Rank_Mask (7)];
 
    --  Squares on own rows 3..5 (the zone from which an enemy pawn "storms"
    --  the king's wing).
    Storm_Mask : constant array (Color_Type) of Bitboard :=
-     (White => Rank_Mask (3) or Rank_Mask (4) or Rank_Mask (5),
-      Black => Rank_Mask (2) or Rank_Mask (3) or Rank_Mask (4));
+     [White => Rank_Mask (3) or Rank_Mask (4) or Rank_Mask (5),
+      Black => Rank_Mask (2) or Rank_Mask (3) or Rank_Mask (4)];
 
    -- Pure-bitboard helpers: shifts by one file / one rank. Board layout:
    -- square = Rank*8 + File, so +1 file = bit index +1, +1 rank = +8.
@@ -123,7 +126,7 @@ package body BBChess.Eval is
       -- logarithmic (Kogge-Stone) fill instead of seven sequential shifts:
       -- the doubling shifts 1, 2, 4 ranks cover every distance up to 7, and
       -- the final one-rank shift drops the unshifted copy. The OR of shifted
-      -- sets is exact, so the result equals the former loop's.
+      -- sets is exact, so the result equals a straightforward loop's.
       if Color = White then
          Wide := Wide or South_1 (Wide);
          Wide := Wide or (Wide / 65536);
@@ -182,8 +185,8 @@ package body BBChess.Eval is
    -- King-attack zones indexed by king square: the squares at king distance
    -- 1 (including the king square itself) and 2, precomputed to avoid the
    -- per-call expansion in King_Safety.
-   Near_Zone : array (Square_Type) of Bitboard := (others => 0);
-   Far_Zone  : array (Square_Type) of Bitboard := (others => 0);
+   Near_Zone : array (Square_Type) of Bitboard := [others => 0];
+   Far_Zone  : array (Square_Type) of Bitboard := [others => 0];
 
    -- Row of Square from the given side's own point of view (same convention
    -- as the PSTs).
@@ -230,7 +233,7 @@ package body BBChess.Eval is
    --  the accumulation adds one test per term per evaluation.
    type Trace_Array is array (Color_Type, Eval_Term) of Tapered_Score_Type;
 
-   Empty_Trace : constant Trace_Array := (others => (others => (0, 0)));
+   Empty_Trace : constant Trace_Array := [others => [others => (0, 0)]];
 
    function Both (Value : in Score_Type) return Tapered_Score_Type is
      ((Value, Value));
@@ -416,8 +419,8 @@ package body BBChess.Eval is
             -- Pawn shield per wing file: the frontmost pawn's own row (the
             -- minimum over the file) decides the bonus. Rows 1..3 are tested
             -- from the front; a pawn on own row 0 suppresses the bonus and
-            -- rows 4..7 earn none, matching the former minimum scan. A file
-            -- without any own pawn is open.
+            -- rows 4..7 earn none, matching a minimum taken over the file. A
+            -- file without any own pawn is open.
             for F in Lo .. Hi loop
                declare
                   Pf : constant Bitboard := Own_Wing and File_Mask (F);
@@ -463,17 +466,24 @@ package body BBChess.Eval is
    -- Positional score of one side (positive for that side), split between
    -- the opening and the endgame values. Color-generic, so calling it with
    -- White then Black and subtracting stays symmetric.
+   -- The danger figures it collects (distance to the enemy king, attacker
+   -- count) travel with the score in one result record instead of three out
+   -- parameters: Ada 2012 lets a function return the whole bundle.
+   type Side_Score is record
+      Value     : Tapered_Score_Type;
+      Near      : Score_Type;
+      Far       : Score_Type;
+      Attackers : Natural;
+   end record;
+
    function Positional_Score (Position : in Position_Type;
                                Color    : in Color_Type;
                                Occ      : in Bitboard;
                                Own_Pawn_Att   : in Bitboard;
                                Enemy_Pawn_Att : in Bitboard;
-                               Near_Danger : out Score_Type;
-                               Far_Danger  : out Score_Type;
-                               Attackers   : out Natural;
                                Collect_Danger : in Boolean;
                                Trace    : access Trace_Array)
-     return Tapered_Score_Type
+     return Side_Score
    is
       Enemy    : constant Color_Type := Opposite (Color);
       Own      : constant Bitboard := Color_Board (Position, Color);
@@ -503,12 +513,16 @@ package body BBChess.Eval is
       Near     : constant Bitboard := Near_Zone (Enemy_King);
       Far      : constant Bitboard := Far_Zone (Enemy_King);
       Result   : Tapered_Score_Type := (Opening => 0, End_Game => 0);
+      --  Danger figures handed to the opponent's King_Safety.
+      Near_Danger : Score_Type := 0;
+      Far_Danger  : Score_Type := 0;
+      Attackers   : Natural := 0;
 
       --  ------------------------------------------------------------------
       --  Positional terms. Each one is a named, self-contained function so
       --  the evaluation can be read, reasoned about and tuned term by term;
-      --  summing them reproduces exactly the previous arithmetic (integer
-      --  addition is exact at these magnitudes, so the order is irrelevant).
+      --  summing them is exact (integer addition, no rounding at these
+      --  magnitudes), so the order does not matter.
       --  ------------------------------------------------------------------
 
       --  Bishop pair: two bishops on one side gain a bonus.
@@ -706,7 +720,7 @@ package body BBChess.Eval is
          -- Per-file presence collapse: OR the eight ranks of each file into
          -- the low byte (square = Rank*8+File, so a right shift by 8*k brings
          -- rank r to r-k). Bit f is set iff the file holds at least one own
-         -- pawn. This replaces the former eight per-file popcounts.
+         -- pawn, so the eight per-file popcounts collapse into one OR.
          Files_Byte : Bitboard;
          Num_Files  : Natural;
          Iso_Files  : Bitboard;
@@ -884,7 +898,10 @@ package body BBChess.Eval is
          end if;
       end;
 
-      return Result;
+      return (Value     => Result,
+              Near      => Near_Danger,
+              Far       => Far_Danger,
+              Attackers => Attackers);
    end Positional_Score;
 
    function Static_Core (Position : in Position_Type;
@@ -892,12 +909,6 @@ package body BBChess.Eval is
       Result : Score_Type := 0;
       Phase  : constant Natural := Game_Phase (Position);
       Occ    : constant Bitboard := Occupancy (Position);
-      -- Danger each color's pieces pose to the enemy king, collected while
-      -- the mobility term computes their attack sets (see Positional_Score).
-      W_Near, W_Far : Score_Type;
-      W_Att         : Natural;
-      B_Near, B_Far : Score_Type;
-      B_Att         : Natural;
       Ramp_KS       : Score_Type := 0;
       --  Whether the king-safety branch below will consume the danger values.
       --  With a hard gate (Hi <= Lo), the threshold is Lo; with a ramp, any
@@ -968,19 +979,23 @@ package body BBChess.Eval is
            Pawn_Attack_Set (Piece_Board (Position, Make (White, Pawn)), White);
          B_Pawn_Att : constant Bitboard :=
            Pawn_Attack_Set (Piece_Board (Position, Make (Black, Pawn)), Black);
-         White_Positional : Tapered_Score_Type :=
+         --  Each side's positional score and the danger it poses to the
+         --  enemy king travel together in one record (see Positional_Score).
+         W_Terms : constant Side_Score :=
            Positional_Score (Position, White, Occ, W_Pawn_Att, B_Pawn_Att,
-                             W_Near, W_Far, W_Att, Need_Danger, Trace);
-         Black_Positional : Tapered_Score_Type :=
+                             Need_Danger, Trace);
+         B_Terms : constant Side_Score :=
            Positional_Score (Position, Black, Occ, B_Pawn_Att, W_Pawn_Att,
-                             B_Near, B_Far, B_Att, Need_Danger, Trace);
+                             Need_Danger, Trace);
+         White_Positional : Tapered_Score_Type := W_Terms.Value;
+         Black_Positional : Tapered_Score_Type := B_Terms.Value;
          Diff : Tapered_Score_Type;
       begin
          -- King safety (middlegame only), per color. It must be folded into
          -- the per-color tapered scores *before* the single Blend below:
          -- splitting the division would change the truncation of negative
          -- intermediate sums. Each term is flat (equal opening / endgame
-         -- values), so folding Both(KS) here is the previous arithmetic.
+         -- values), so folding Both(KS) here is exact.
          --
          -- Above KS_Phase_Hi (or above Lo with the historical hard gate,
          -- Hi <= Lo) the term is full; between Lo and Hi it is scaled
@@ -992,9 +1007,9 @@ package body BBChess.Eval is
          then
             declare
                KS_W : constant Score_Type :=
-                 King_Safety (Position, White, B_Near, B_Far, B_Att);
+                 King_Safety (Position, White, B_Terms.Near, B_Terms.Far, B_Terms.Attackers);
                KS_B : constant Score_Type :=
-                 King_Safety (Position, Black, W_Near, W_Far, W_Att);
+                 King_Safety (Position, Black, W_Terms.Near, W_Terms.Far, W_Terms.Attackers);
             begin
                White_Positional := White_Positional + Both (KS_W);
                Black_Positional := Black_Positional + Both (KS_B);
@@ -1007,8 +1022,8 @@ package body BBChess.Eval is
            and then Score_Type (Phase) > KS_Phase_Lo
          then
             Ramp_KS :=
-              (King_Safety (Position, White, B_Near, B_Far, B_Att)
-               - King_Safety (Position, Black, W_Near, W_Far, W_Att))
+              (King_Safety (Position, White, B_Terms.Near, B_Terms.Far, B_Terms.Attackers)
+               - King_Safety (Position, Black, W_Terms.Near, W_Terms.Far, W_Terms.Attackers))
               * (Score_Type (Phase) - KS_Phase_Lo)
               / (KS_Phase_Hi - KS_Phase_Lo);
             if Trace /= null then
@@ -1059,9 +1074,7 @@ package body BBChess.Eval is
    end Dump_Params;
 
    function Static (Position : in Position_Type) return Score_Type is
-   begin
-      return Static_Core (Position, null);
-   end Static;
+     (Static_Core (Position, null));
 
    function Breakdown (Position : in Position_Type;
                        Terms    : out Eval_Breakdown) return Score_Type

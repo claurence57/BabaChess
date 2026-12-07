@@ -44,10 +44,7 @@ package body BBChess.Hash is
       return Piece_Key_Val (Piece, Square);
    end Piece_Key;
 
-   function Side_Key return Bitboard is
-   begin
-      return Side_Key_Val;
-   end Side_Key;
+   function Side_Key return Bitboard is (Side_Key_Val);
 
    function Castle_Key (Color : in Color_Type; Side : in Castle_Side_Type)
      return Bitboard is
@@ -55,20 +52,14 @@ package body BBChess.Hash is
       return Castle_Key_Val (Color, Side);
    end Castle_Key;
 
-   function Ep_Key (File : in Natural) return Bitboard is
-   begin
-      return Ep_Key_Val (File);
-   end Ep_Key;
+   function Ep_Key (File : in Natural) return Bitboard is (Ep_Key_Val (File));
 
-   procedure Set_Keys_Enabled (On : in Boolean) is
+   procedure Set_Keys_Enabled (State : in Switch) is
    begin
-      Keys_Enabled_Flag := On;
+      Keys_Enabled_Flag := To_Boolean (State);
    end Set_Keys_Enabled;
 
-   function Keys_Enabled return Boolean is
-   begin
-      return Keys_Enabled_Flag;
-   end Keys_Enabled;
+   function Keys_Enabled return Boolean is (Keys_Enabled_Flag);
 
    function Compute (Position : in Position_Type) return Bitboard is
       Result : Bitboard := 0;

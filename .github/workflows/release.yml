@@ -5,13 +5,14 @@ name: Release
 # runs --selftest on each, assembles the archives, and creates a DRAFT release.
 # It never publishes: a human reviews the draft and publishes it. If a release
 # already exists for the tag (created from the web UI), its title and notes are
-# set from RELEASE_NOTES_<version>.md and the archives are attached to it.
+# set from release_notes-<major>.x/RELEASE_NOTES_<version>.md and the archives
+# are attached to it.
 # A manual run with release_tag=vX.Y.Z does the same for an existing tag.
 on:
   push:
     # Semantic versions only: the freeze tag v1.x-final is a bookmark, not a
     # release, and firing the build for it failed on a missing
-    # RELEASE_NOTES_1.x-final.md. v*.*.* matches v1.6.0 and not v1.x-final.
+    # release notes file. v*.*.* matches v1.6.0 and not v1.x-final.
     tags: [ 'v[0-9]*.[0-9]*.[0-9]*' ]
   workflow_dispatch:
     inputs:
@@ -32,28 +33,47 @@ permissions:
   contents: write
 
 jobs:
+  # The shipped book is built by the tagged engine itself: every move in it is
+  # one BabaChess chose, at a fixed depth and inside a fixed centipawn window.
+  # That makes the artifact reproducible from the tag alone -- no third-party
+  # data, no licence question -- at the price of ~80 minutes of engine time,
+  # which is why this job has its own timeout.
   book:
-    name: Opening book
+    name: Opening book (engine policy)
     runs-on: ubuntu-24.04
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           # A manual run with release_tag builds the tagged sources, not main.
           ref: ${{ github.event.inputs.release_tag || github.ref }}
+      - name: Install GNAT toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gnat gprbuild
+          gnat --version | head -1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
       # python-chess is pinned so the regeneration matches the local build.
       - run: pip install chess==1.11.2
-      # Regenerate the book from the pinned Lichess month (CC0). The source
-      # SHA256 is verified, so the artifact is reproducible (the .bin is not
-      # committed; it is rebuilt here and shipped inside the archives).
-      - name: Regenerate the bundled book
+      # The same parameters `make book-engine` uses (depth 9, margin 20,
+      # eight plies): calibrated in book/README.md, where the branching
+      # measurement shows why a wider window is not affordable.
+      - name: Build the engine and generate the book
         run: |
-          python3 scripts/make_book.py --month 2016-01 \
-            --sha256 faad7775d5da5c579eb7e5243bedd9a2c8c377362a7465988cd036238a3258d1 \
-            --out books/book.bin
-          python3 scripts/make_book.py --validate books/book.bin
+          gprbuild -P babachess.gpr -XMode=release
+          python3 book/make_seeds.py --engine bin/babachess --out books/book.bin \
+            --seeds book/seeds.epd --depth 9 --margin 20 --multipv 6 \
+            --until-ply 8 --search-timeout 20
+
+      # The generator already checked the structure of what it wrote; this is
+      # an independent reading of the file on disk (sorted keys, field widths,
+      # duplicates) plus a bounded walk that replays the moves.
+      - name: Check the book with book/check_book.py
+        run: |
+          python3 book/check_book.py books/book.bin --structure-only
+          python3 book/check_book.py books/book.bin --seeds book/seeds.epd --limit 2000
       - uses: actions/upload-artifact@v4
         with:
           name: book
@@ -227,19 +247,36 @@ jobs:
           VERSION="${{ github.event.inputs.version || github.ref_name }}"
           V="${VERSION#v}"
           [[ "$V" =~ ^[0-9] ]] || V="1.6.0"
+          # Notes live in a directory per major line (release_notes-1.x/,
+          # release_notes-2.x/). A tag whose notes are missing fails here,
+          # rather than publishing a release with an empty body.
+          NOTES="release_notes-${V%%.*}.x/RELEASE_NOTES_${V}.md"
+          if [ ! -f "$NOTES" ]; then
+            echo "::error::release notes not found: $NOTES"
+            exit 1
+          fi
+          # The book travels inside every archive, and also on its own so a
+          # user can update the opening book without replacing the engine.
+          # download-artifact flattens it to artifacts/book.bin; the checkout
+          # path is the fallback for a run that rebuilt it locally.
+          BOOK_SRC="artifacts/book.bin"
+          [ -f "$BOOK_SRC" ] || BOOK_SRC="books/book.bin"
+          [ -f "$BOOK_SRC" ] || { echo "::error::no book to attach"; exit 1; }
+          cp "$BOOK_SRC" "artifacts/babachess-${V}-book.bin"
+          ( cd artifacts && sha256sum "babachess-${V}-book.bin" >> SHA256SUMS )
           if gh release view "$TAG" > /dev/null 2>&1; then
             # A release already exists for this tag (e.g. created from the
             # GitHub web UI): set its title and notes, attach the archives.
             # Its draft/published state is left as it is.
             gh release edit "$TAG" \
               --title "BabaChess $V" \
-              --notes-file "RELEASE_NOTES_${V}.md"
+              --notes-file "$NOTES"
             gh release upload "$TAG" --clobber \
-              artifacts/*.tar.gz artifacts/*.zip artifacts/SHA256SUMS
+              artifacts/*.tar.gz artifacts/*.zip artifacts/SHA256SUMS artifacts/*-book.bin
           else
             gh release create "$TAG" \
               --draft \
               --title "BabaChess $V" \
-              --notes-file "RELEASE_NOTES_${V}.md" \
-              artifacts/*.tar.gz artifacts/*.zip artifacts/SHA256SUMS
+              --notes-file "$NOTES" \
+              artifacts/*.tar.gz artifacts/*.zip artifacts/SHA256SUMS artifacts/*-book.bin
           fi

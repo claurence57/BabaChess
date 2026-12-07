@@ -1,10 +1,9 @@
 --
 --  BabaChess : protocol driver (UCI)
 --
---  The engine's command loop used to live in babachess.adb, mixed with the
---  CLI and standard input. This package owns the session state and the
---  command dispatch instead; babachess.adb keeps only the thin read loop, the
---  CLI modes and the input/output itself.
+--  The engine's command loop lives here rather than in babachess.adb, which
+--  keeps only the thin read loop, the CLI modes and the input/output itself;
+--  this package owns the session state and the command dispatch instead.
 --
 --  Decoupling from Text_IO is done through a Line_Writer callback. The
 --  protocol never touches Ada.Text_IO: it emits each output line through the

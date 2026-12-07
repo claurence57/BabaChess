@@ -28,6 +28,9 @@ use BBChess.Board;
 with BBChess.Moves;
 with BBChess.Notation;
 
+with BBChess.Switches;
+use BBChess.Switches;
+
 package body BBChess.Protocol.Self_Tests is
 
    use type BBChess.Protocol.UCI.Node_Count_Type;
@@ -186,7 +189,7 @@ package body BBChess.Protocol.Self_Tests is
       --  Same layout as the "eval" rows, so an assertion cannot drift with an
       --  off-by-one in the padding.
       function Row (Label : in String; Value : in String) return String is
-        (Label & (1 .. Natural'Max (0, 22 - Label'Length) => ' ') & Value);
+        (Label & [1 .. Natural'Max (0, 22 - Label'Length) => ' '] & Value);
    begin
       -- UCI handshake: exact line set.
       Reset_Capture;
@@ -260,7 +263,7 @@ package body BBChess.Protocol.Self_Tests is
       Reset_Capture;
       declare
          Long : constant String :=
-           "position fen " & (1 .. 250 => '8')
+           "position fen " & [1 .. 250 => '8']
            & "/8/8/8/8/8/8/8 w - - 0 1";
       begin
          BBChess.Protocol.Process (Long);
@@ -362,7 +365,7 @@ package body BBChess.Protocol.Self_Tests is
       -- "uci" turned the UCI output on, and "setoption Threads 3" changed the
       -- thread count. Left set, they would make the later search tests print
       -- "info" lines and run multi-threaded (non-deterministic node counts).
-      Set_UCI_Mode (False);
+      Set_UCI_Mode (Off);
       Set_Threads (1);
       Set_Search_Param ("S_CONTEMPT", 0);
       Reset_Search;

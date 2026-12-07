@@ -84,10 +84,9 @@ package BBChess.Eval is
 #end if;
 
    function Material_PST_Value (Piece  : in Piece_Type;
-                                Square : in Square_Type) return Integer;
+                                Square : in Square_Type) return Integer with Inline;
    -- Material + piece-square value of one piece (from White's point of
    -- view). Used by Make_Move to keep the derived material state up to date.
-   pragma Inline (Material_PST_Value);
 
    function Compute_Material (Position : in Position_Type) return Integer;
    -- Full recompute of the White-positive material + PST total. Used to

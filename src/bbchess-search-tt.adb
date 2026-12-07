@@ -6,22 +6,23 @@
 --  Depth 255 marks an empty slot; the stored score fits 16 bits because mate
 --  scores are normalised to the root and stay within +/-30_200.
 --
---  MEMORY MODEL (x86-64 only): the lock-free table relies on the x86-64 TSO
---  (Total Store Order) model. There are exactly three pragma Atomic in the
---  tree (Data, Key_Xor, Num_Threads), no pragma Volatile and no explicit
---  memory barrier anywhere; correctness rests on two TSO guarantees:
+--  MEMORY MODEL (portable: x86-64 and AArch64): the lock-free table needs
+--  only two properties, both given by pragma Atomic on 64-bit scalars:
 --    * a naturally aligned 64-bit load/store is a single atomic access (no
 --      tearing), which is what makes the self-verifying key work;
---    * each thread's stores are observed in program order by every other
---      thread, so a reader that sees a slot's Data also sees the Key_Xor
---      written before it (and vice versa), and the xor verification rejects
---      any pair that was not written together.
---  This is NOT portable to a weak model (ARM/AArch64, POWER): there the
---  compiler and CPU may reorder the two independent stores, and a reader
---  could observe a Data/Key_Xor pair from different writes that still
---  verifies. Porting to such a target would require release/acquire
---  semantics or an explicit barrier. Do not change this scheme without
---  revisiting the assumption; see DEVELOPMENT.md section 61.
+--    * every access is an actual memory access (Atomic implies Volatile), and
+--      GNAT lowers it to the __atomic_* builtins in Seq_Cst order: mov/xchg
+--      on x86-64, ldar/stlr on AArch64.
+--  No ordering between the two words is required, so the scheme does not
+--  depend on TSO: the reader accepts a pair only when
+--  Key_Xor xor Data = Key. If the two words come from one Store they verify
+--  by construction; if they come from two different Stores, verification
+--  forces Data_written(Key_Xor) = Data_read, i.e. the reader accepts exactly
+--  the payload that the store publishing Key_Xor intended. A torn pair is
+--  rejected, so a key test and a payload copy cannot straddle a
+--  replacement: the self-verifying pair closes the ABA window a
+--  key-written-last layout would leave open. See DEVELOPMENT.md section 112
+--  for the porting argument and section 61 for the original x86 reasoning.
 --
 
 with Ada.Unchecked_Deallocation;
@@ -32,13 +33,16 @@ with System;
 package body BBChess.Search.TT is
 
    --  Transposition-table entry: a single 64-bit Data word plus a
-   --  self-verifying Key_Xor = Key xor Data. Both are Atomic, so on x86-64
-   --  every read/write is one 64-bit access. A reader accepts a slot only
-   --  when (Key_Xor xor Data) = Position.Key; a torn read (Data from one
-   --  store, Key_Xor from another) cannot satisfy that, so a foreign payload
-   --  can never be used. This closes the ABA window of the previous
-   --  "key written last" scheme, where a slot replaced between the key test
-   --  and the copy could pair the new key with a stale payload.
+   --  self-verifying Key_Xor = Key xor Data. Both are Atomic: every access is
+   --  one 64-bit load/store (xchg/mov on x86-64, stlr/ldar on AArch64), so a
+   --  word never tears and the pair is accepted only when it verifies. A
+   --  reader accepts a slot only when (Key_Xor xor Data) = Position.Key; if
+   --  the two words come from different Stores, that equation forces Data to
+   --  be the payload of the store that published Key_Xor, so a foreign
+   --  payload can never be used even on a weak memory model. This closes the
+   --  ABA window a key-written-last layout would leave, where a slot
+   --  replaced between the key test and the copy could pair the new key with
+   --  a stale payload.
    type TT_Entry is
       record
          Data    : Bitboard := 0 with Atomic;
@@ -95,11 +99,9 @@ package body BBChess.Search.TT is
 
    --  Data field encoding / decoding.
    function Encode_Score (S : Score_Type) return Bitboard is
-      V : constant Integer :=
+     (declare V : constant Integer :=
         Integer'Max (-32_768, Integer'Min (32_767, Integer (S)));
-   begin
-      return Bitboard (V mod 65_536);
-   end Encode_Score;
+      begin Bitboard (V mod 65_536));
    pragma Inline (Encode_Score);
 
    function Make_Data (Move : Packed_Move; Score : Score_Type;
@@ -129,9 +131,9 @@ package body BBChess.Search.TT is
    function Data_Depth (D : Bitboard) return Natural is
      (Natural ((D / (2 ** Data_Depth_Shift)) mod 256));
 
-   --  Signed depth: -1 for an empty slot (the old TT_Depth_Type marker),
-   --  otherwise 0 .. 254. Keeps the replacement / acceptance policy
-   --  identical to the previous 16-bit depth field.
+   --  Signed depth: -1 for an empty slot, otherwise 0 .. 254. The -1 marker
+   --  makes an empty slot sort below every real depth, which is all the
+   --  replacement and acceptance policy needs.
    function Data_Depth_Signed (D : Bitboard) return Integer is
       X : constant Natural := Data_Depth (D);
    begin
@@ -272,11 +274,9 @@ package body BBChess.Search.TT is
    end Set_Size;
 
    function Size_MB return Natural is
-      -- Run-time sized table: TT_Size entries of TT_Entry bytes.
-      Bytes : constant Natural := TT_Size * (TT_Entry'Size / 8);
-   begin
-      return Bytes / (1024 * 1024);
-   end Size_MB;
+     (declare Bytes : constant Natural := TT_Size * (TT_Entry'Size / 8);
+      --  Run-time sized table: TT_Size entries of TT_Entry bytes.
+      begin Bytes / (1024 * 1024));
 
    --  Per-mille occupancy of the table by entries written during the current
    --  search generation (the "hashfull" figure UCI reports). Sampled every

@@ -87,30 +87,30 @@ package BBChess.Moves is
        --  on this package. It is NOT required that Color (Move.Piece) be
        --  the side to move: the self tests legitimately play an off-turn
        --  move to exercise castling-right updates.
-       --
-       --  Domain coherence of the flag: each special flag must be carried
-       --  by the right piece kind and, for en passant, match the target the
-       --  position actually carries. Every generated legal move satisfies
-       --  these by construction.
        Move.From /= Move.To
        and then (Piece_Board (Position, Move.Piece) and Bit (Move.From)) /= 0
        and then (Color_Board (Position, Color (Move.Piece))
                  and Bit (Move.To)) = 0
-       and then
-         (if Move.Flag = Promotion then
-            Kind (Move.Piece) = Pawn
-            and then Color (Move.Promotion) = Color (Move.Piece)
-            and then Kind (Move.Promotion) in Knight | Bishop | Rook | Queen)
-       and then
-         (if Move.Flag = En_Passant then
-            Kind (Move.Piece) = Pawn
-            and then Position.En_Passant = En_Passant_Type (Move.To))
-       and then
-         (if Move.Flag = Double_Push then
-            Kind (Move.Piece) = Pawn)
-       and then
-         (if Move.Flag in King_Side_Castle | Queen_Side_Castle then
-            Kind (Move.Piece) = King),
+       --  The en-passant flag must match the target the position carries.
+       --  This clause reads Position, which the body mutates (it resets
+       --  En_Passant), and GNAT evaluates Contract_Cases after the body, so
+       --  it belongs here in the precondition, checked on entry.
+       and then (if Move.Flag = En_Passant then
+                   Kind (Move.Piece) = Pawn
+                   and then Position.En_Passant = En_Passant_Type (Move.To)),
+     Contract_Cases =>
+       --  Domain coherence of the flag, stated per case. Only Move (an in
+       --  parameter) is read: GNAT 13 evaluates contract cases after the
+       --  body, so the state of Position is not the entry state there.
+       (Move.Flag = Promotion =>
+           Kind (Move.Piece) = Pawn
+           and then Color (Move.Promotion) = Color (Move.Piece)
+           and then Kind (Move.Promotion) in Knight | Bishop | Rook | Queen,
+        Move.Flag = Double_Push =>
+           Kind (Move.Piece) = Pawn,
+        (Move.Flag in King_Side_Castle | Queen_Side_Castle) =>
+           Kind (Move.Piece) = King,
+        others => True),
      Post =>
        --  Cheap O(1) coherence: the mover's side flipped, the (possibly
        --  promoted) piece stands on the destination and the origin was
@@ -125,7 +125,15 @@ package BBChess.Moves is
                      then Move.Promotion else Move.Piece))
                  and Bit (Move.To)) /= 0
        and then (Color_Board (Position, Color (Move.Piece))
-                 and Bit (Move.From)) = 0;
+                 and Bit (Move.From)) = 0
+       --  Clocks follow the fifty-move rule and the full-move counter. Undo
+       --  carries the pre-move values, so these cost a load and a compare.
+       and then (if Kind (Move.Piece) = Pawn or else Undo.Has_Captured
+                 then Halfmove (Position) = 0
+                 else Halfmove (Position) = Undo.Halfmove + 1)
+       and then (if Color (Move.Piece) = Black
+                 then Fullmove (Position) = Undo.Fullmove + 1
+                 else Fullmove (Position) = Undo.Fullmove);
    -- Apply Move to Position (moving side = Color (Move.Piece)). Undo holds
    -- enough data for Unmake_Move to restore Position exactly.
 
@@ -145,13 +153,19 @@ package BBChess.Moves is
      Post =>
        --  Cheap O(1) coherence: the mover's side is back, the moving piece
        --  stands on its origin again and a captured piece (if any) is back
-       --  on its square.
+       --  on its square. The derived tuple is restored from Undo, so the
+       --  incremental update is checked to cancel exactly: the key and the
+       --  material total must equal the values recorded at Make_Move time.
        Position.Side = Color (Move.Piece)
        and then not Is_Empty (Position, Move.From)
        and then (Piece_Board (Position, Move.Piece)
                  and Bit (Move.From)) /= 0
        and then (if Undo.Has_Captured
-                 then not Is_Empty (Position, Undo.Captured_Square));
+                 then not Is_Empty (Position, Undo.Captured_Square))
+       and then Hash_Key (Position) = Undo.Key
+       and then Material (Position) = Undo.Material
+       and then Halfmove (Position) = Undo.Halfmove
+       and then Fullmove (Position) = Undo.Fullmove;
    -- Restore Position to the state it had before Make_Move (Position, Move, Undo).
 
    function Start_Position return Position_Type;

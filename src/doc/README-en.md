@@ -4,7 +4,7 @@ BabaChess (BB) was born from the fork of the
 [AdaChess](https://github.com/adachess/AdaChess) project, then from the conversion of the
 **mailbox** board representation to a **bitboard** representation.
 After many optimizations, it has become a project in its own right. It is
-written in **Ada 2012**, lives in `src/` and builds through the project
+written in **Ada 2022**, lives in `src/` and builds through the project
 `babachess.gpr` to the executable `bin/babachess`. The **mailbox** engine
 of AdaChess (called **MB**) was **removed** from the repository at the time of the fork: its
 perft values still serve as a validation reference. The engineering logging is

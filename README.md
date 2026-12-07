@@ -1,5 +1,8 @@
 # BabaChess
 
+> **Development line 2.x** (branch `babachess-2.x`): this README and the [guide](docs/README-en.md)
+> describe 2.x. The frozen 1.x line is on `main`, tagged `v1.x-final`.
+
 [![CI](https://github.com/claurence57/BabaChess/actions/workflows/ci.yml/badge.svg)](https://github.com/claurence57/BabaChess/actions/workflows/ci.yml)
 
 **Français : [README-fr.md](README-fr.md).** General bilingual guide *How to build a chess engine*: [docs/README-en.md](docs/README-en.md).
@@ -13,7 +16,7 @@
 >
 > See `NOTICE.md` for the full provenance and licence details.
 
-BabaChess is a chess engine written in **Ada 2012**, using a **bitboard** board
+BabaChess is a chess engine written in **Ada 2022**, using a **bitboard** board
 representation. It builds with `gprbuild` and speaks **UCI**.
 
 > **Name disambiguation.** BabaChess is unrelated to the other chess projects
@@ -37,13 +40,13 @@ representation. It builds with `gprbuild` and speaks **UCI**.
 - **Polyglot** opening book and **Syzygy** endgame tablebases (via a vendored
   Fathom probe).
 - Soft/hard time management with `movestogo` support.
-- Integral self-test suite (322 checks, 335 in assertion builds), with a non-zero
+- Integral self-test suite (331 checks, 344 in assertion builds), with a non-zero
   exit status on failure: perft 1-5, Zobrist, packed moves, FEN validation, search,
   repetition, SEE, Polyglot keys, book-file hardening and protocol parsing.
 
 ## Building
 
-Requires **GNAT** (Ada 2012) and **gprbuild**.
+Requires **GNAT 13 or newer** (Ada 2022) and **gprbuild**.
 
 ```bash
 gprbuild -P babachess.gpr -XMode=release    # -> bin/babachess  (POPCNT/BMI2/PEXT)
@@ -65,13 +68,27 @@ gprbuild -P babachess.gpr -XMode=debug      # -> bin/babachess  (assertions + wa
 
 `release` is the mode to distribute; `checked` is the mode to validate with.
 
+**ARM64 (AArch64) is supported natively and by cross-compilation.** On an
+aarch64 host, `make` detects the target and passes `-XBABA_TARGET=aarch64`,
+which drops the x86 ISA switches; AArch64 has no PEXT, so sliding attacks use
+the software fallback (the same path as `portable`, ~25% below the x86-64
+release binary). From x86-64, `gprbuild --config=<cross>.cgpr -P babachess.gpr
+-XMode=release -XBABA_TARGET=aarch64` builds an aarch64 binary; see
+`docs/10-build-arm64-en.md` (French: `10-build-arm64-fr.md`) for the toolchain
+packages, the `gprconfig` step and the qemu validation.
+
+**Branches.** `main` is the frozen 1.x line: the x86-64 reference (bug fixes
+only). `babachess-2.x` is the active development branch, carries the ARM64
+support and is released as **2.0.0** (tag `v2.0.0`); `main` can be
+fast-forwarded to that tag when the 1.x line is retired.
+
 See `src/doc/build-and-cpu-en.md` for the exact compiler switches and the CPU
 optimization history.
 
 ## Testing
 
 ```bash
-./bin/babachess --selftest    # 322 checks (335 with assertions): perft, Zobrist,
+./bin/babachess --selftest    # 331 checks (344 with assertions): perft, Zobrist,
                               # SEE, Polyglot (+ book hardening, protocol)
 ./bin/babachess --bench 9     # 8 fixed positions at depth 9 -> nodes/time/knps
 ```
@@ -94,7 +111,11 @@ software PEXT, ~25% slower). Pick **one**:
 
 Verify integrity against the published `SHA256SUMS`. Each archive contains the
 binary, `LICENSE`, `NOTICE.md`, `src/fathom/LICENSE`, `README.md`, `README-fr.md`,
-`RELEASE_NOTES_<version>.md` and the bundled book at `books/book.bin`.
+`RELEASE_NOTES_<version>.md` at the root, and a copy of the opening book at
+`books/book.bin`. The book is also published on its own as
+`babachess-<version>-book.bin`, so the opening can be updated without replacing
+the engine — although since 2.0 the book it needs is already compiled into the
+binary.
 
 > **Note.** The historical `bb-1.0` / `bb-2.0` tags belong to AdaChess-BB
 > **before** the fork and are not part of BabaChess's numbering; BabaChess
@@ -124,7 +145,7 @@ Sanity check:
 ```bash
 printf 'uci\nquit\n' | ./babachess    # -> id name BabaChess <version> ... uciok
 ./bin/babachess --version             # -> BabaChess <version>
-./bin/babachess --selftest            # -> 322 checks passed (335 in debug/checked)
+./bin/babachess --selftest            # -> 331 checks passed (344 in debug/checked)
 ```
 
 ## Using the engine
@@ -164,10 +185,11 @@ safety, phase, ...). The `info` line carries `depth`, `seldepth`, `multipv`,
   zone it may take a longer route and miss wins a DTZ-aware engine would
   convert. Since 1.2.0 a DTZ root probe exists behind `S_SYZYGY_ROOT 1`
   (`--params`), off by default (see `DEVELOPMENT.md` §78).
-- **Transposition table assumes the x86-64 memory model.** The lock-free shared
-  TT relies on x86-64 total-store-order semantics (three `pragma Atomic`, no
-  explicit barriers) and is **not portable** to ARM or POWER. Releases are
-  x86-64 only.
+- **ARM64 builds use the software PEXT fallback** (~25% slower than the x86-64
+  release binary); validation so far ran under `qemu-user` — run `--selftest`
+  and an SMP campaign on real ARM64 hardware before distributing ARM64
+  binaries. (The lock-free TT is portable: the `Data`/`Key_Xor` pair is
+  self-verifying, see `docs/10-build-arm64-en.md` §10.4.)
 - **The `release` build requires BMI2/POPCNT**; use `portable` otherwise. PEXT
   is microcoded and slow on **AMD Zen 1/Zen 2**, where `portable` is often
   faster.
@@ -175,8 +197,12 @@ safety, phase, ...). The `info` line carries `depth`, `seldepth`, `multipv`,
   bring little strength.
 - **Handcrafted evaluation, no NNUE.** King safety is a **known weak point**
   (improvement attempts measured negative, `DEVELOPMENT.md` §17).
-- **No engine-strength limiter** (`UCI_LimitStrength`/`UCI_Elo`); use a time
-  handicap or fewer `Threads` to weaken it.
+- **The strength limiter is uncalibrated** (`UCI_LimitStrength`/`UCI_Elo`,
+  1200-2800). It caps **nodes per move** (independent of the clock, as above),
+  so the setting is monotone between its ends but is not a measured Elo: the
+  same value plays stronger on a faster machine, and weaker whenever the clock
+  cuts the search before the cap is reached. For a rated opponent, add a time
+  handicap or fewer `Threads`.
 
 ## Licence
 

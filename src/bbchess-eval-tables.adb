@@ -70,22 +70,13 @@ package body BBChess.Eval.Tables is
 
    procedure Check_Param (Id : in Param_Id; Value : in Integer) is
    begin
-      case Id is
-         when P_Pawn | P_Knight | P_Bishop | P_Rook | P_Queen =>
-            if Value not in 0 .. Max_Weight then
-               raise Constraint_Error with "piece value outside safe range";
-            end if;
-         when P_Passed_Rear | P_Scale_NoPawn | P_Mob_Area =>
-            if Value not in 0 .. 1 then
-               raise Constraint_Error with "switch parameter outside 0 .. 1";
-            end if;
-         when P_Passed_Blocked | P_KS_Lo | P_KS_Hi =>
-            if Value not in 0 .. 100 then
-               raise Constraint_Error with "percentage/phase outside 0 .. 100";
-            end if;
-         when others =>
-            Check_Weight (Value);
-      end case;
+      --  The ranges are data (Tuning.Eval_Min / Eval_Max): a value outside
+      --  them raises, so a bad params file stops the tuner instead of being
+      --  silently clamped, as the search parameters are.
+      if Value not in Eval_Min (Id) .. Eval_Max (Id) then
+         raise Constraint_Error with
+           "evaluation parameter outside its allowed range";
+      end if;
    end Check_Param;
 
    procedure Set_Param (Name : in String; Value : in Integer) is
@@ -184,7 +175,7 @@ package body BBChess.Eval.Tables is
    end Load_Params;
 
    function Image_Digit (N : in Natural) return String is
-     ((1 => Character'Val (Character'Pos ('0') + N)));
+     ([1 => Character'Val (Character'Pos ('0') + N)]);
 
    -- Dump the queen-side half (files 0 .. 3) of a PST; Set_Param mirrors it.
    procedure Dump_PST (T : in String; Tbl : in PST_Table;

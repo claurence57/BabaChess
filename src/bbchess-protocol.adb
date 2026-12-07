@@ -1,9 +1,9 @@
 --
 --  BabaChess : protocol driver (body)
 --
---  This is the former command loop of babachess.adb, moved here almost
---  verbatim: the session state and the dispatch are unchanged, only the
---  output goes through the installed Line_Writer instead of Ada.Text_IO.
+--  The command loop lives here rather than in babachess.adb: the session
+--  state and the dispatch are the driver's business, and the output goes
+--  through the installed Line_Writer instead of Ada.Text_IO.
 --
 
 with Ada.Characters.Handling;
@@ -43,6 +43,9 @@ use BBChess.Eval;
 
 with BBChess.Protocol.UCI;
 
+with BBChess.Switches;
+use BBChess.Switches;
+
 package body BBChess.Protocol is
 
    use Ada.Strings.Unbounded;
@@ -67,7 +70,7 @@ package body BBChess.Protocol is
    UCI_Mode : Boolean := False;
    Quit     : Boolean := False;
 
-   Game_Keys : BBChess.Search.Game_Key_Array := (others => 0);
+   Game_Keys : BBChess.Search.Game_Key_Array := [others => 0];
    Game_N    : Natural := 0;
 
    --  Time the engine hands back to the GUI/OS on every move (I/O, process
@@ -99,8 +102,8 @@ package body BBChess.Protocol is
    --  claim. 2800 gives 10M nodes, effectively full strength at normal time
    --  controls.
    Strength_Nodes : constant array (0 .. 8) of Node_Count_Type :=
-     (1_000, 3_000, 10_000, 30_000, 100_000,
-      300_000, 1_000_000, 3_000_000, 10_000_000);
+     [1_000, 3_000, 10_000, 30_000, 100_000,
+      300_000, 1_000_000, 3_000_000, 10_000_000];
 
    function Nodes_For_Elo (Elo : in Natural) return Node_Count_Type is
       E     : constant Natural := Natural'Max (Min_Elo, Natural'Min (Max_Elo, Elo));
@@ -213,6 +216,10 @@ package body BBChess.Protocol is
       --  silently accepted (nothing to print to yet).
       if Status /= BBChess.Polyglot.Loaded then
          Emit ("info string " & BBChess.Polyglot.Status_Message (Status, Path));
+         --  An explicit BookFile that cannot be used does not leave the
+         --  engine bookless: the embedded book takes over, silently apart
+         --  from the line above, which names the file that failed.
+         BBChess.Polyglot.Use_Embedded_Book;
       end if;
    end Configure_Book;
 
@@ -265,10 +272,7 @@ package body BBChess.Protocol is
          Is_Busy := B;
       end Set_Busy;
 
-      function Busy return Boolean is
-      begin
-         return Is_Busy;
-      end Busy;
+      function Busy return Boolean is (Is_Busy);
    end UCI_Status;
 
    UCI_Busy : UCI_Status;
@@ -295,10 +299,7 @@ package body BBChess.Protocol is
          H := False;
       end Clear;
 
-      function Hitting return Boolean is
-      begin
-         return H;
-      end Hitting;
+      function Hitting return Boolean is (H);
    end Ponder_State;
 
    Ponder_Hit : Ponder_State;
@@ -429,11 +430,12 @@ package body BBChess.Protocol is
            when Queen  => (if Color (X) = White then 'Q' else 'q'),
            when King   => (if Color (X) = White then 'K' else 'k'));
 
+      --  Natural'Image keeps the leading space of a positive value; the
+      --  protocol wants the bare number. A declare expression says it
+      --  without a nested body.
       function Img (N : in Natural) return String is
-         S : constant String := Natural'Image (N);
-      begin
-         return S (S'First + 1 .. S'Last);
-      end Img;
+        (declare S : constant String := Natural'Image (N);
+         begin S (S'First + 1 .. S'Last));
    begin
       Emit (" +---+---+---+---+---+---+---+---+");
       for Rank in reverse 0 .. 7 loop
@@ -494,18 +496,19 @@ package body BBChess.Protocol is
       end Signed;
 
       function Pad (S : in String) return String is
-        (S & (1 .. Natural'Max (0, 22 - S'Length) => ' '));
+        (S & [1 .. Natural'Max (0, 22 - S'Length) => ' ']);
 
       procedure Row (Label : in String; Value : in Integer) is
       begin
          Emit (Pad ("  " & Label) & Signed (Value));
       end Row;
 
+      --  Natural'Image keeps the leading space of a positive value; the
+      --  protocol wants the bare number. A declare expression says it
+      --  without a nested body.
       function Img (N : in Natural) return String is
-         S : constant String := Natural'Image (N);
-      begin
-         return S (S'First + 1 .. S'Last);
-      end Img;
+        (declare S : constant String := Natural'Image (N);
+         begin S (S'First + 1 .. S'Last));
    begin
       Emit ("Static: " & Signed (Total) & " (White's point of view, phase "
             & Img (Game_Phase (Pos)) & "/100)");
@@ -664,7 +667,8 @@ package body BBChess.Protocol is
       elsif Key = "syzygypath" and then Opt.Is_Value then
          Configure_Syzygy (Value);
       elsif Key = "syzygy50moverule" and then Opt.Is_Value then
-         BBChess.Syzygy.Set_Fifty_Move_Rule (To_Lower (Value) = "true");
+         BBChess.Syzygy.Set_Fifty_Move_Rule
+           (From_Boolean (To_Lower (Value) = "true"));
       elsif Key = "contempt" and then Opt.Is_Value then
          --  Set_Search_Param clamps to the advertised range (-100 .. 100).
          Set_Search_Param ("S_CONTEMPT", UCI.Parse_Integer (Value, 0));
@@ -704,7 +708,7 @@ package body BBChess.Protocol is
          begin
             if Cmd = "uci" then
                UCI_Mode := True;
-               Set_UCI_Mode (True);
+               Set_UCI_Mode (On);
                UCI_Handshake;
 
             elsif Cmd = "isready" and then UCI_Mode then
@@ -751,8 +755,8 @@ package body BBChess.Protocol is
             elsif Cmd = "quit" or else Cmd = "exit" then
                Quit := True;
 
-            --  Anything else (including the former XBoard commands) is
-            --  ignored: the engine speaks UCI only.
+            --  Anything else (including XBoard commands) is ignored: the
+            --  engine speaks UCI only.
             end if;
          end;
       end;
@@ -779,36 +783,21 @@ package body BBChess.Protocol is
       Elo_Limit := 2_800;
       Set_MultiPV (1);
       Set_Mate_Limit (0);
-      BBChess.Syzygy.Set_Fifty_Move_Rule (True);
+      BBChess.Syzygy.Set_Fifty_Move_Rule (On);
    end Reset;
 
-   function Exit_Requested return Boolean is
-   begin
-      return Quit;
-   end Exit_Requested;
+   function Exit_Requested return Boolean is (Quit);
 
    ----------------------------
    --  Observability (tests) --
    ----------------------------
 
-   function Position_Of return Position_Type is
-   begin
-      return Pos;
-   end Position_Of;
+   function Position_Of return Position_Type is (Pos);
 
-   function Key_Of return Bitboard is
-   begin
-      return Hash_Key (Pos);
-   end Key_Of;
+   function Key_Of return Bitboard is (Hash_Key (Pos));
 
-   function Is_UCI return Boolean is
-   begin
-      return UCI_Mode;
-   end Is_UCI;
+   function Is_UCI return Boolean is (UCI_Mode);
 
-   function Busy return Boolean is
-   begin
-      return UCI_Busy.Busy;
-   end Busy;
+   function Busy return Boolean is (UCI_Busy.Busy);
 
 end BBChess.Protocol;

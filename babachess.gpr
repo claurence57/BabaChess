@@ -1,5 +1,5 @@
 --
---  BabaChess : a bitboard chess engine written in Ada 2012.
+--  BabaChess : a bitboard chess engine written in Ada 2022.
 --
 --  BabaChess is a FORK of AdaChess (https://github.com/adachess/AdaChess),
 --  derived from its bitboard engine ("BB", sources src/, packages
@@ -23,17 +23,45 @@ project BabaChess is
       ("release", "debug", "portable", "checked");
    Mode : Mode_Type := external ("Mode", "release");
 
+   --  Target CPU family: "x86_64" (default) or "aarch64".
+   --  The default keeps a plain "gprbuild -P babachess.gpr" unchanged on
+   --  x86-64. An ARM64 host (or a cross build) passes BABA_TARGET=aarch64:
+   --  the x86 ISA switches disappear and so does the BMI2 PEXT import
+   --  (AArch64 has no PEXT instruction), so the portable C fallback
+   --  (baba_pext in bbchess-bits.c) is linked in every mode.
+   Target := external ("BABA_TARGET", "x86_64");
+
    --  Extra CPU/ISA switches, injected by the Makefile (e.g. "-march=native"
    --  or a detected set such as "-mavx2 -mfma -mlzcnt -madx"). Split on
    --  spaces by external_as_list so each switch is a separate argument.
    --  Empty by default: a plain "gprbuild -P babachess.gpr" is unchanged.
    Arch_Switches := External_As_List ("BABA_ARCH_FLAGS", " ");
 
-   --  The baseline of the target family, i.e. what any x86-64 CPU can run.
-   --  GCC has no -march=generic ("generic" is an -mtune CPU only, and
-   --  -mtune=generic is already the default): the baseline is spelled
-   --  -march=x86-64. It is what the portable mode compiles for.
+   --  Per-target compiler switches. ISA_Switches holds the x86 feature
+   --  flags (PEXT via BMI2, POPCNT); Pext_Switch defines REL for the
+   --  integrated preprocessor, which is what selects the PEXT intrinsic
+   --  import in bbchess-attacks.adb. On AArch64 both are empty: -gnatep
+   --  leaves REL undefined (-u in prep.data) and the #else branch imports
+   --  the C fallback.
+   ISA_Switches := ();
+   Pext_Switch  := ();
+
+   --  The baseline of the target family, i.e. what any CPU of that family can
+   --  run. GCC has no -march=generic for x86 (“generic” is an -mtune CPU
+   --  only, and -mtune=generic is already the default): the portable baseline
+   --  is spelled -march=x86-64. On AArch64 it is the v8-A baseline.
    Baseline_Switch := ("-march=x86-64");
+
+   case Target is
+      when "aarch64" | "arm64" =>
+         ISA_Switches := ();
+         Pext_Switch  := ();
+         Baseline_Switch := ("-march=armv8-a");
+      when others =>
+         ISA_Switches := ("-mpopcnt", "-mbmi", "-mbmi2");
+         Pext_Switch  := ("-gnateDREL");
+         Baseline_Switch := ("-march=x86-64");
+   end case;
 
    package Builder is
       for Default_Switches ("ada") use ("-g");
@@ -50,9 +78,9 @@ project BabaChess is
       case Mode is
          when "release" =>
             for Switches ("ada") use
-              ("-gnat2012", "-gnatp", "-gnatN", "-O3", "-gnatf",
-               "-gnatep=../src/prep.data", "-gnateDREL",
-               "-mpopcnt", "-mbmi", "-mbmi2", "-flto") & Arch_Switches;
+              ("-gnat2022", "-gnatp", "-gnatN", "-O3", "-gnatf",
+               "-gnatep=../src/prep.data", "-flto")
+              & Pext_Switch & ISA_Switches & Arch_Switches;
             --  No -flto on the C side: gprbuild archives the C objects with
             --  "ar" and links libbabachess.a, and the standard (FSF) gprbuild
             --  ships a "gcc-ar" that is not used here, so an LTO bytecode
@@ -60,25 +88,26 @@ project BabaChess is
             --  with LTO version ..."). The C is not on the hot path in
             --  release (PEXT is the inlined BMI2 intrinsic; the C left is the
             --  Fathom wrapper and the portable PEXT shim), so dropping -flto
-            --  here costs nothing measurable.
+            --  here costs nothing measurable. On AArch64 the C shim *is* the
+            --  PEXT path: -O3 applies to it in every mode.
             for Switches ("c") use
-              ("-O3", "-mpopcnt", "-mbmi", "-mbmi2") & Arch_Switches;
-          when "debug" =>
+              ("-O3") & ISA_Switches & Arch_Switches;
+         when "debug" =>
             --  -gnatwa enables all warnings; the debug build is the only one
             --  that carries them (release/portable stay quiet and fast).
             for Switches ("ada") use
-              ("-gnat2012", "-gnata", "-g", "-gnatwa", "-gnatVa",
+              ("-gnat2022", "-gnata", "-g", "-gnatwa", "-gnatVa",
                "-gnatep=../src/prep.data", "-gnateDASSERTS") & Arch_Switches;
             for Switches ("c") use ("-O0", "-g") & Arch_Switches;
          when "portable" =>
-            --  The generic build: the x86-64 baseline only, never the host. No
-            --  -mpopcnt/-mbmi/-mbmi2, no -flto, no Arch_Switches (the host
+            --  The generic build: the baseline of the target family only, never
+            --  the host. No -mpopcnt/-mbmi/-mbmi2, no Arch_Switches (the host
             --  detection the Makefile passes), and an explicit -march baseline
             --  so the result does not depend on the compiler's default. The
             --  software PEXT fallback in bbchess-bits.c is used instead
             --  (~25% slower than the BMI2 release).
             for Switches ("ada") use
-              ("-gnat2012", "-gnatp", "-gnatN", "-O3", "-gnatf",
+              ("-gnat2022", "-gnatp", "-gnatN", "-O3", "-gnatf",
                "-gnatep=../src/prep.data") & Baseline_Switch;
             for Switches ("c") use ("-O3") & Baseline_Switch;
          when "checked" =>
@@ -88,11 +117,11 @@ project BabaChess is
             --  the mode for long SPRT campaigns; "release" is for
             --  distribution. Same ISA switches and preprocessing as release.
             for Switches ("ada") use
-              ("-gnat2012", "-gnata", "-gnatN", "-O3", "-gnatf",
-               "-gnatep=../src/prep.data", "-gnateDASSERTS", "-gnateDREL",
-               "-mpopcnt", "-mbmi", "-mbmi2", "-flto") & Arch_Switches;
+              ("-gnat2022", "-gnata", "-gnatN", "-O3", "-gnatf",
+               "-gnatep=../src/prep.data", "-gnateDASSERTS", "-flto")
+              & Pext_Switch & ISA_Switches & Arch_Switches;
             for Switches ("c") use
-              ("-O3", "-mpopcnt", "-mbmi", "-mbmi2") & Arch_Switches;
+              ("-O3") & ISA_Switches & Arch_Switches;
       end case;
    end Compiler;
 

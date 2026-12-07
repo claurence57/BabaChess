@@ -3880,3 +3880,548 @@ pas touché.
 
 Aucune suppression d'interface n'a eu lieu : `Position_Of`, `Is_UCI` et
 l'interface Syzygy ont été vérifiés référencés avant tout nettoyage.
+
+## 112. Portage ARM64 (AArch64)
+
+### 112.1 Périmètre et principe
+
+Le port cible `aarch64-linux-gnu` (Raspberry Pi OS 64-bit, Ubuntu arm64). Le
+code Ada est portable par construction — bitboards modulaires 2⁶⁴, décalages
+selon la sémantique du langage, tasking GNARL, Polyglot reconstruit sa clé
+octet par octet, Fathom décode par `stdendian.h` et `memcpy` — de sorte que le
+port ne touche que trois endroits : les options de compilation x86 du projet,
+l'absence de PEXT hors x86-64, et l'énoncé du modèle mémoire de la table de
+transposition. Branches : `main` porte la ligne 1.x figée (référence x86-64,
+correctifs seulement) et `babachess-2.x` est le développement actif (ce port) ;
+la branche `babachess-1.x` ouverte pour le port a été supprimée une fois `main`
+et elle au même commit, pour ne garder qu'un seul nom par ligne.
+
+### 112.2 Ce qui a changé
+
+- `babachess.gpr` : variable `BABA_TARGET` (défaut `x86_64`, construction
+  directe inchangée) ; `aarch64` retire `-mpopcnt -mbmi -mbmi2`, ne définit pas
+  `REL` (donc `bbchess-attacks.adb` prend la branche `#else` et importe
+  `baba_pext`) et retire les commutateurs x86 du C.
+- `src/bbchess-bits.c` : `immintrin.h` n'est inclus que sous `__BMI2__` ;
+  sur AArch64 le repli logiciel est compilé en `-O3` dans tous les modes.
+- `Makefile` : `uname -m` choisit la cible, transmet `-XBABA_TARGET` et
+  `-march=armv8-a` par défaut sur ARM ; l'écho `info`/`help` suit.
+- Table de transposition : **aucun changement de code**. Le commentaire
+  « x86-64 TSO uniquement » était trop prudent. L'entrée est un couple de mots
+  64 bits `Atomic` ; `pragma Atomic` implique `Volatile` et GNAT le traduit en
+  accès `__atomic_*` séquence-cohérents (`mov`/`xchg` sur x86-64, `ldar`/`stlr`
+  sur AArch64). La correction ne dépend d'aucun ordre entre les deux écritures :
+  si les deux mots lus proviennent de deux `Store` différents, l'équation
+  `Key_Xor xor Data = Key` force `Data` à être la charge associée au `Key_Xor`
+  lu, donc la paire acceptée est toujours une charge publiée, jamais un
+  mélange ; une paire déchirée est rejetée et la fenêtre ABA de l'ancien
+  schéma « clé écrite en dernier » ne se rouvre pas. Démonstration reprise
+  dans `src/bbchess-search-tt.adb`.
+- Fathom : inchangé (vérifié : `from_le_u32`/`from_le_u16`, `read_le_u32` par
+  `memcpy`, `__builtin_popcountll` hors x86 via `__has_builtin`).
+- Représentations : aucune clause `at mod`, `Bit_Order` ou `Default_Bit_Order`
+  dans `src/` ; `Interfaces.C` ne sert qu'à des constantes dans
+  `BBChess.Syzygy`.
+
+### 112.3 Validation croisée réelle (qemu-user)
+
+La chaîne `gnat-13-aarch64-linux-gnu` 13.3.0 (même version que l'hôte) et
+`qemu-user-static` ont été extraites localement (sans root) ; le moteur a été
+compilé et lié pour aarch64 (`gnatmake` croisé + `gnatbind`/`gnatlink --GCC`,
+`gprconfig` ne détectant pas la chaîne déplacée) puis exécuté sous
+`qemu-aarch64-static -L <sysroot>` :
+
+- `--selftest` : **322/322** (release) ; temps qemu 3,8 s ;
+- perft départ 1-5 : 20 / 400 / 8 902 / 197 281 / 4 865 609 ; roque
+  48 / 2 039 / 97 862 ; prise en passant 14 / 191 / 2 812 — identiques ;
+- `scripts/perft_suite.sh` : 30/30 ;
+- `--bench` 9 / 12 / 14 : mêmes comptes de nœuds qu'en x86-64
+  (467 051 / 1 809 934 / 4 767 382), les temps diffèrent.
+
+Le build x86-64 reste neutre : mêmes nœuds, mêmes self-tests, quatre modes
+verts, `-gnatwe` en debug sans avertissement.
+
+### 112.4 Limites
+
+- La validation ARM64 est **fonctionnelle sous émulation** : qemu-user ne
+  modélise pas les réordonnancements faibles. Le schéma atomique est sûr par
+  construction (§112.2), mais une passe `--selftest` et un Lazy SMP (threads
+  16) sur un vrai Raspberry Pi restent la porte finale.
+- Pas de PEXT sur AArch64 : attaques glissantes par le repli logiciel,
+  ~25 % de débit en moins qu'un binaire x86-64 release (même ordre que
+  `portable`).
+- Syzygy 6-7 pièces possible (adressage 64 bits) ; ARM32 hors périmètre (et
+  limité aux tables ≤ 5 pièces), non supporté par ce port.
+
+## 113. Nettoyage des sources et contrats Ada 2012
+
+### 113.1 État mesuré avant travaux
+
+15 771 lignes Ada, 65 fichiers, 19,9 % de commentaires ; **aucun** code mort
+(0 sous-programme de spec jamais référencé, 0 sous-programme interne jamais
+appelé, 0 `TODO`/`FIXME`) ; 85 fonctions d'expression, 65 `if`-expressions,
+12 `Pre`, 6 `Post`, 4 quantificateurs, 8 `'Valid` ; `Dynamic_Predicate`,
+`'Old`, `Contract_Cases` et itérateurs personnalisés inutilisés. Le plan
+complet et son ordre sont dans `~/notes/babachess-nettoyage-ada2012.md` ;
+les étapes 1 à 4 sont appliquées ici.
+
+### 113.2 Ce qui a été fait
+
+- **Fonctions d'expression** : 30 corps `begin return X; end;` convertis en
+  `is (X);` (attaques, board, eval, hash, protocole, recherche, syzygy,
+  harnais de test). Transformation scriptée, relue, compilée.
+- **Contrat unifié** : `BBChess.Movegen.Squares_Valid (Moves, Count)` remplace
+  les quatre postconditions identiques ; `pragma Inline`.
+- **Commentaires** : les tournures d'archéologie (« previous arithmetic »,
+  « used to be parsed », « the old scheme », « the former Natural ») sont
+  réécrites en énoncé du mécanisme ; l'historique reste dans ce journal.
+- **Contrats de mouvement** : `Contract_Cases` sur `Make_Move` (promotion,
+  double poussée, roques ; le cas EP reste dans `Pre`, cf. 113.3),
+  postconditions d'horloge (50 coups, compteur) et, dans `Unmake_Move`,
+  l'égalité exacte de la clé, du matériel et des horloges avec ceux d'`Undo`.
+
+### 113.3 Piège GNAT : les Contract_Cases sont contrôlés après le corps
+
+Diagnostic mené sur perft kiwipete : un cas `En_Passant` lisant
+`Position.En_Passant` échouait alors que le même prédicat, dans le corps juste
+avant l'appel, voyait la bonne valeur. Comparaison des adresses (`Position'Address`)
+et des valeurs : même objet, valeur déjà remise à `Ep_None` par le corps. Un
+probe minimal le confirme sur un `in out Integer` (l'assertion tombe, donc le
+contrôle est postérieur au corps) — comportement à garder en tête : `Pre` pour
+l'état d'entrée, `Contract_Cases` pour ce qui ne dépend que de paramètres `in`.
+
+### 113.4 Documentation : rupture 2.x assumée
+
+- Bandeau « 2.x » en tête de `README.md`, `README-fr.md`, `docs/README-en.md`
+  et `docs/README-fr.md`, avec renvoi à la ligne 1.x figée sur `main`.
+- Tag annoté **`v1.x-final`** sur le commit `f61cba5` (état 1.x gelé), poussé :
+  l'historique 1.x reste consultable sans branche dédiée.
+
+### 113.5 Vérification
+
+- debug et checked : **335/335** ; portable et release : **322/322** ;
+  `-gnatwe` sur `obj/` nettoyé : zéro avertissement ;
+- perft : suite CPW **30/30** avec les contrats actifs (build debug) ;
+- benches : **467 051 / 1 809 934 / 4 767 382**, inchangés.
+
+## 114. Découpage des self-tests en paquets enfants
+
+Le corps `bbchess-self_tests.adb` (2 203 lignes, plus gros fichier du dépôt)
+mélangeait trente procédures de test : perft, Zobrist, FEN, évaluation,
+recherche, livre, TT, SMP, texte. Il est remplacé par une façade de 58 lignes
+(`Run` + compteurs) et sept paquets enfants, un par domaine :
+
+| Paquet | Lignes | Contenu |
+|---|---|---|
+| `Self_Tests.Board` | 508 | primitives, make/unmake, contrats, perft |
+| `Self_Tests.Search` | 486 | recherche, MultiPV, racine nulle, 50 coups, horloges, répétition |
+| `Self_Tests.Eval` | 428 | évaluation, décomposition, échelles, paramètres, matériel |
+| `Self_Tests.Position` | 349 | Zobrist, coups empaquetés, FEN, en passant |
+| `Self_Tests.Tables` | 305 | SEE, Polyglot, encodage TT, Syzygy |
+| `Self_Tests.Text` | 178 | texte, arguments de threads, `Gives_Check` |
+| `Self_Tests.Smp` | 116 | Lazy SMP |
+
+L'ordre d'exécution de référence est conservé (Protocol, Board, Position, Eval,
+Search, Tables, Smp, Text), donc la sortie et les compteurs sont identiques :
+**322/322** en release/portable, **335/335** en debug/checked. Les `with`/`use`
+de chaque enfant ont été réduits à ceux qu'il référence (`-gnatwu` fait partie
+de `-gnatwa` : un `with` inutile casse la porte `-gnatwe`).
+
+Deux enseignements de mécanique Ada :
+- `separate (Parent)` exige **un fichier par sous-programme** (`parent-nom.adb`) :
+  un « bloc » de sept fonctions ne peut pas former une seule sous-unité, d'où
+  le choix de paquets enfants ici (les tests n'ont pas besoin de l'état privé
+  de la recherche, contrairement à l'ordonnancement qui reste dans le corps).
+- Une procédure appelée par le `Run` du même corps doit être déclarée avant :
+  `Run` va donc en fin de paquet, après les tests.
+
+## 115. Categorisation des paquets et extraction de la boucle d'itération
+
+- **`BBChess.Text` est `Preelaborate`.** Le paquet ne porte que la chaîne de
+  version et des helpers de texte : le déclarer pré-élaboré interdit qu'une
+  évolution y introduise du code d'élaboration (E/S, initialisation non
+  statique) sans que le compilateur le signale. `BBChess.Pieces` et
+  `BBChess.Clocks` étaient déjà `Pure` ; `Piece_Values`, `Tunable` et les
+  autres candidats échouent la categorisation parce que leur corps dépend de
+  `Text_IO` ou d'une unité non pré-élaborée — l'expérience a été faite, puis
+  annulée pour ces paquets.
+- **`Iterative_Search` sort du corps de `BBChess.Search`.** 221 lignes, un
+  seul sous-programme, donc une sous-unité légale (`separate` exige un fichier
+  par corps). `bbchess-search.adb` passe de 1 789 à 1 576 lignes ; la boucle de
+  profondeur, la fenêtre d'aspiration, la gestion MultiPV et le meilleur coup
+  final vivent désormais dans `bbchess-search-iterative_search.adb`, avec le
+  contexte de recherche resté dans le parent (état privé partagé).
+- Vérification : 322/322 release et portable, 335/335 debug et checked, suite
+  perft 30/30, benches **467 051 / 1 809 934 / 4 767 382** inchangés,
+  `-gnatwe` silencieux sur `obj/` nettoyé.
+
+## 116. `Positional_Score` en record, et deux chantiers clos sans code
+
+- **`Positional_Score` retourne un `Side_Score`.** La fonction portait trois
+  paramètres `out` (`Near_Danger`, `Far_Danger`, `Attackers`) plus le score
+  retourné : dix paramètres au total. Ada 2012 permet de rendre le tout dans un
+  record (`Value`, `Near`, `Far`, `Attackers`) ; les deux appels de `Static_Core`
+  lisent `W_Terms.Value` / `B_Terms.Value` et passent `B_Terms.Near` etc. à
+  `King_Safety`. Signature : sept paramètres, un résultat. Aucune ligne de
+  calcul n'a changé ; l'identité des nœuds de bench (467 051 / 1 809 934 /
+  4 767 382) le confirme.
+- **Paquet enfant `Search.Ordering` : non fait, et c'est délibéré.** Le code
+  d'ordonnancement lit le contexte de recherche (~1,2 Mo, dont les tables
+  d'historique) et la table des paramètres réglables. Pour en faire un enfant,
+  il faudrait remonter `Search_Context`, `Search_Param_Array` et les constantes
+  associées dans la partie privée de `search.ads` : la partie privée d'un paquet
+  est une interface (pour ses enfants), et y déplacer un mégaoctet de contexte
+  plus la surface de tuning pour gagner une séparation cosmétique serait un
+  mauvais échange. Les sept fonctions restent groupées dans le corps sous leur
+  en-tête de section, avec l'état qu'elles utilisent — la règle du projet
+  (sous-unité ou enfant selon qui voit l'état privé) donne ici « reste dans le
+  corps ».
+- **Itérateur `Move_List` : non fait, et c'est délibéré.** `Move_List` est un
+  tableau de 256 entrées dont seul le préfixe `1 .. Count` est valide, et le
+  `Count` voyage séparément (les générateurs le retournent en `out`). Un
+  itérateur Ada 2012 exigerait soit un record d'enrobage à chaque frontière de
+  générateur, soit d'itérer les 256 entrées et de filtrer — les deux coûtent
+  plus qu'ils ne lisent mieux, sur le chemin chaud. La forme actuelle (tableau
+  + préfixe valide + compteur) est documentée dans le spec de `Movegen`.
+
+## 117. Test de propriété de l'état incrémental, `Switch`, bandes d'ordre, garde de style
+
+- **Test de propriété (`Test_Incremental_Walk`).** Huit positions (départ,
+  kiwipete, finale en passant, promotions, deux finales de tour, finale de
+  pion), 120 coups légaux pseudo-aléatoires chacune. Après chaque `Make_Move` :
+  `Position_Coherent`, `Hash.Compute = Hash_Key`, `Compute_Material =
+  Material`. La marche est ensuite déroulée en sens inverse et chaque
+  `Unmake_Move` doit restaurer exactement le tuple (`Key`, `Material`,
+  `Halfmove`, `Fullmove`) que son `Undo_Info` avait enregistré ; au retour, la
+  position doit être celle chargée. Un seul contrôle agrégé (le détail est
+  imprimé sur échec) : 323/336. Le test a été validé par sabotage — neutraliser
+  la mise à jour de clé de l'en passant dans `Make_Move` le fait échouer au
+  coup 61 de la position 5, message à l'appui, puis l'échec disparaît une fois
+  la ligne restaurée.
+- **`BBChess.Switches`.** Les quatre interrupteurs qui venaient d'UCI
+  (`Set_Keys_Enabled`, `Search.Report.Set_Enabled`, `Search.Set_UCI_Mode`,
+  `Syzygy.Set_Fifty_Move_Rule`) prennent un `Switch` (`Off`/`On`) au lieu d'un
+  `Boolean` : le site d'appel dit ce qu'il fait, et la conversion depuis le
+  texte du protocole est explicite (`From_Boolean`). Le paquet s'appelle
+  `Switches` et non `Switch` : un paquet et son propre type homonyme rendent le
+  nom ambigu dans les clauses `use`.
+- **Bandes d'ordonnancement nommées.** `Score_Hash_Move`,
+  `Score_Promotion`, `Score_Good_Capture`, `Score_Bad_Capture`,
+  `Score_Killer_1`, `Score_Killer_2` remplacent six littéraux dans `Order` ;
+  la hiérarchie et les écarts voulus (les réglables doivent tenir entre deux
+  bandes sans en franchir une) se lisent à l'endroit où ils servent.
+- **Garde de style (`scripts/check_style.py`).** Trois règles mécaniques et
+  vérifiées en CI à côté de `check_docs.py` : 100 colonnes au plus, pas de
+  tabulation, pas d'espace en fin de ligne. La table Polyglot (781 valeurs)
+  est repliée à trois valeurs par ligne pour que la règle tienne sans liste
+  d'exceptions. État : 81 fichiers, 0 écart.
+
+## 118. `Ghost`, `Mvv_Lva_Scale`, `make check`, et une découpe mesurée puis écartée
+
+- **`Squares_Valid` est `Ghost` (`with Ghost, Inline;`).** La postcondition
+  partagée des quatre générateurs n'existe que pour les contrats : la marquer
+  `Ghost` la place dans la vue « assertions » de l'unité, donc hors des
+  binaires compilés avec `-gnatp`. Le `pragma Inline (Squares_Valid)` a dû
+  devenir un aspect sur la même ligne : GNAT refuse un pragma qui référence une
+  entité fantôme depuis du code ordinaire (« ghost entity cannot appear in this
+  context », constaté sur `bbchess-movegen.ads:120`). Limite vérifiée
+  expérimentalement : dans cette configuration, GNAT n'émet plus l'erreur quand
+  l'entité est déjà référencée par une postcondition du même paquet — l'aspect
+  garantit donc l'élimination du code, pas l'interdiction d'appel. Le
+  commentaire dit exactement cela, sans promettre davantage.
+- **`Mvv_Lva_Scale` (16).** Le `Victim * 16 - Attacker` de l'ordonnancement
+  repose sur une largeur de champ implicite : le décalage doit dépasser le plus
+  grand index de pièce, sinon un attaquant plus lourd passerait devant une
+  victime plus belle. La constante nomme les deux sites et l'écart.
+- **`make check`.** Une cible pour les contributeurs et pour la revue :
+  `--selftest` puis `check_docs.py` puis `check_style.py`, exactement les trois
+  portes que la CI exécute en premier.
+- **Découpe `Eval.Breakdown` : mesurée, puis écartée.** L'idée était de sortir
+  le diagnostic d'évaluation (chemin froid) de `bbchess-eval.adb`. Mesure :
+  `Breakdown` fait 25 lignes sur 1 148 ; le reste du traçage est un paramètre
+  `Trace` traversant `Positional_Score` avec une vingtaine de références
+  intercalées dans le calcul des termes. La découpe déplacerait 25 lignes et
+  laisserait les branches en place : gain de lisibilité nul, coût d'un paquet
+  enfant. Écartée, avec le chiffre plutôt qu'avec une intuition.
+
+## 119. `Inline` : aspect dans les specs, pragma dans les corps
+
+- **Règle unique.** Une demande d'inlining se déclare désormais comme aspect
+  sur la déclaration (`with Inline`), et ne reste un `pragma Inline` que là où
+  l'aspect est illégal : dans les corps, sur les sous-programmes qui n'ont pas
+  de déclaration dans un spec. 47 pragmas de specs sont devenus des aspects
+  (Board 20, Hash 5, Pieces 4, Movegen 3, TT 3, Syzygy 3, Eval 2,
+  Eval.Tables 2, Piece_Values 2, Pin_Mask 1, Switches 2) ; les 36 pragmas des
+  corps restent, c'est la seule orthographe légale.
+- **Conflit révélé, et corrigé.** Cinq primitives de `Board` et `Static`
+  portaient à la fois un `pragma Inline` et un `pragma No_Inline` conditionnel
+  (`#if ASSERTS`, pour que GNAT n'inline pas les contrats au point de ne plus
+  les vérifier). Avec l'aspect sur la déclaration, GNAT signale
+  « Inline and No_Inline both specified » ; les deux intentions sont donc
+  maintenant dans un bloc conditionnel exclusif (`#if ASSERTS then No_Inline
+  ... #else Inline ...`), ce qui rend la règle vérifiable par le compilateur
+  au lieu de dépendre de l'ordre des pragmas.
+- Aucun changement de comportement : 324/324 en release et portable, 337/337 en
+  debug et checked, `-gnatwe` silencieux, nœuds de bench identiques.
+
+## 120. Test de propriété de la table de transposition
+
+- **`Test_TT_Round_Trip`** (`Self_Tests.Tables`), 40 positions réelles obtenues
+  par une marche pseudo-aléatoire depuis kiwipete, table réduite à 1 Mio pour
+  maximiser la pression de remplacement. À chaque position :
+  - une entrée `Exact` doit revenir intacte (profondeur, score, coup) et couper
+    même dans une fenêtre qui ne la contient pas ;
+  - le seuil de profondeur doit interdire la coupure un ply plus profond ;
+  - une entrée `Lower_Bound` doit couper exactement quand `Beta <= Score`,
+    une `Upper_Bound` exactement quand `Alpha >= Score` ;
+  - **propriété de sûreté** : tout coup rendu par `Probe` doit être légal dans
+    la position sondée — un coup de hachage périmé est la seule corruption qui
+    casse silencieusement l'arbre de recherche au lieu d'échouer.
+- Validé par sabotage : neutraliser le seuil de profondeur dans `Probe`
+  (`if True or else ...`) fait échouer le test sur chaque position avec
+  « depth gate ignored » ; la ligne restaurée, il repasse.
+- La table est rendue à sa taille par défaut en sortie de test, pour ne pas
+  perturber les domaines suivants.
+
+## 121. Compteurs de référence
+
+`--selftest` : **326** en release et portable, **339** en debug et checked
+(les contrats et les tests qui les exercent ne sont compilés qu'avec les
+assertions ; les deux derniers venus sont les assertions sur
+`Default_Initial_Condition`, §124).
+
+## 122. Passage à Ada 2022
+
+Le commutateur de norme passe de `-gnat2012` à `-gnat2022` dans les quatre
+modes de `babachess.gpr`. Chaîne : **GNAT 13.3.0** (13.2 en CI), qui implémente
+la norme ; aucun code n'est modifié pour la sémantique.
+
+- **Aucune collision d'identifiant** : `parallel` n'apparaît que dans deux
+  commentaires (« parallel search threads », « Parallel bit extract »), jamais
+  comme nom déclaré ; rien à renommer.
+- **179 agrégats de tableau en `(...)`** signalés par `-gnatwj` (« array
+  aggregate using () is an obsolescent syntax, use [] instead ») dans 21
+  fichiers : `eval-tables.ads` 68, `search.adb` 32, `self_tests-eval.adb` 16,
+  `attacks.ads` 16, `eval.adb` 11, `board.ads` 6, le reste ponctuel. Conversion
+  mécanique `(` → `[` appariée (le scanner saute chaînes, caractères et
+  commentaires ; les agrégats imbriqués sont traités de l'intérieur vers
+  l'extérieur), puis recompilation : plus un seul avertissement. Ce sont les
+  tables PST taperées, la table de clés Zobrist, les listes de coups de test et
+  les agrégats `(others => ...)` qui étaient concernés — syntaxe seule, portée
+  et valeurs inchangées.
+- **Aucun autre avertissement nouveau** : `debug` avec `-gnatwe` sur `obj/`
+  nettoyé compile les 65 fichiers sans un mot.
+
+Preuves de neutralité, binaire Ada 2022 contre binaire Ada 2012 :
+
+- self-tests **324/324** en release et portable, **337/337** en debug et
+  checked ;
+- `--bench` : **467 051 / 1 809 934 / 4 767 382** nœuds aux profondeurs 9, 12 et
+  14 — identiques à l'octet de nœud près ;
+- **trace de surface byte-identique** (467 lignes) : `--version`, handshake
+  `uci` complet, deux recherches à profondeur 9 avec livre neutralisé (toutes
+  les lignes `info depth 9 currmove`, le score, la PV et le `bestmove`),
+  `--eval-fens` sur six positions et `--dump-params`, après retrait des seuls
+  champs de temps (`time`, `nps`, `hashfull`).
+
+Le `'Image` étendu n'a donc rien déplacé de visible : le formatage du protocole
+reste construit à la main, et c'est l'étape suivante qui introduira `Put_Image`
+— hors de la sortie UCI, pour le debug et les logs.
+
+Documentation mise à jour : `README`/`README-fr`, `CONTRIBUTING` (les deux),
+`src/doc/README-*`, `src/doc/build-and-cpu-*` (les quatre lignes de
+commutateurs), `docs/10-build-arm64-*` et le cross-build de la CI portent
+`-gnat2022` ; prérequis annoncé : **GNAT 13 ou plus récent**.
+
+## 123. Nouveautés Ada 2022 : declare expressions, delta, agrégats itératifs
+
+Trois des quatre nouveautés demandées sont appliquées, une seule par type de
+code, chacune locale à un package.
+
+**Declare expressions (9).** Les fonctions qui déclaraient une constante
+intermédiaire puis retournaient une expression deviennent des fonctions
+d'expression avec un `declare` interne :
+
+- `Fen`, `Protocol` (deux fois), `Search.Root_Search` : le `Img` qui retire
+  l'espace de tête de `'Image` ;
+- `Search.Report` : `Img` et `Img_Nat`, dont le corps était un `if` sur la
+  chaîne de `'Image` ;
+- `Search.TT` : `Encode_Score` (borne puis repli sur 16 bits) et `Size_MB`.
+
+Même code généré : `--bench` identique au nœud près.
+
+**Agrégats delta (3).** Dans `Protocol.Handle_UCI_Go`, les affectations
+jumelles d'une même demande de recherche deviennent une seule image :
+
+```ada
+Request := (Request with delta Soft_Alloc => Alloc.Soft,
+                             Hard_Alloc => Alloc.Hard);
+```
+
+Les trois sites sont ceux de la politique d'horloge (budget nul, budget de
+1 ms du cas `Clocks.Immediate`, allocation normale). Aucun autre
+« copier puis modifier un champ » n'existe dans le code : les `Set_Derived_State`,
+les agrégats de `Undo_Info` et les entrées de TT construisent leurs valeurs de
+zéro, il n'y a pas de base à dériver. **`Search_Request` n'est donc pas
+concerné**, contrairement à ce que laissait supposer l'énoncé : la requête est
+remplie champ par champ dans des branches conditionnelles, où un agrégat delta
+serait moins lisible.
+
+**Agrégats itératifs (3).** Dans `Attacks`, les boucles d'élaboration des
+tables de sauteurs deviennent une expression chacune, et le remplissage par
+procédure à paramètre `out` devient une fonction pure :
+
+```ada
+Knight_Table := [for Square in Square_Type => Leaper (Square, Knight_Deltas)];
+King_Table   := [for Square in Square_Type => Leaper (Square, King_Deltas)];
+Pawn_Table   := [for Color in Color_Type =>
+                   [for Square in Square_Type => Pawn_Attack (Color, Square)]];
+```
+
+`Build_Leaper` (procédure, `Result : out`) devient `Leaper` (fonction), et la
+logique pions — qui était un bloc `declare` de trente lignes au milieu de la
+boucle — devient `Pawn_Attack`. Les tables restent des variables du spec (leur
+interface ne bouge pas) mais leur contenu est désormais une seule expression.
+Validation décisive ici : **perft 30/30**, donc les 64 entrées de chaque table
+sont identiques au bit près.
+
+**`Put_Image` : bloqué par la chaîne d'outils, pas par le code.** La norme
+2022 définit `Ada.Strings.Text_Builder` (le type `Sink` que réclame l'aspect),
+mais le runtime de **GNAT 13.3.0** ne le livre pas : la compilation répond
+`"Ada.Strings.Text_Builder" is not a predefined library unit`. Seul
+`Ada.Strings.Text_Buffers` (l'extension GNAT pré-norme, renommée en
+`Text_Builder` à partir de GNAT 14) est présent. Faire dépendre le moteur de
+cette unité le condamnerait à ne plus compiler sur GNAT 14, alors que la CI est
+épinglée à GNAT 13.2 : la migration s'arrête donc là sur ce point, sans
+substitut maison. Les rendus texte restent `Notation.To_String` et
+`Fen.To_String`, et le protocole n'est pas touché.
+
+Preuves pour l'ensemble de l'étape : self-tests **337/337** (checked, debug) et
+**324/324** (release, portable), `--bench` **467 051 / 1 809 934 / 4 767 382**
+identiques, perft 30/30, et **trace de surface byte-identique** au binaire
+d'avant l'étape.
+
+## 124. `'Reduce`, `Default_Initial_Condition`, `Global` : ce que la chaîne vérifie
+
+Trois aspects de l'énoncé, trois statuts différents — et c'est le point
+important de cette section.
+
+**`'Reduce` : réellement vérifié, adopté.** La somme des nœuds des threads
+Lazy SMP était accumulée dans la boucle qui choisit aussi le meilleur coup.
+Les deux responsabilités sont séparées, la somme devient une réduction :
+
+```ada
+Accum_Nodes :=
+  Accum_Nodes
+  + [for I in 1 .. Root_Num_Threads => Results (I).Nodes]'Reduce ("+", 0);
+```
+
+La boucle qui suit ne fait plus que la sélection (primauté du thread 1, repli
+sur le plus profond des aides). Même résultat, même compte de nœuds.
+**Le perft n'est pas concerné** : sa boucle alterne `Make_Move` /
+récursion / `Unmake_Move`, il n'y a pas de tableau à réduire — la somme est
+une accumulation séquentielle, pas une réduction.
+
+**`Default_Initial_Condition` : accepté, non contrôlé.** L'aspect est posé sur
+`Derived_State` (GNAT 13 n'accepte `Default_Initial_Condition` que sur un type
+privé : sur `Position_Type`, qui est un record public, il répond « incorrect
+placement of aspect »). Le prédicat `Is_Empty_State` dit l'invariant : clé
+nulle, matériel nul, horloges à leurs valeurs de départ. Vérification faite au
+préalable : GNAT 13.3 **n'émet aucune erreur** sur un type dont
+l'initialisation par défaut viole délibérément son prédicat, même avec
+`-gnata`. L'aspect documente donc, il ne prouve pas ; c'est pourquoi deux
+assertions de `Self_Tests.Board` exercent le prédicat à l'exécution — une
+position déclarée est vide, la position initiale ne l'est pas (le second
+contrôle garantit qu'un prédicat toujours vrai échouerait).
+
+**`Global` : accepté, non contrôlé.** Posé sur les quatre lecteurs de l'état
+dérivé (`Hash_Key`, `Material`, `Halfmove`, `Fullmove`), `Global => null` y
+est vrai par construction : ils ne lisent que leur argument. Même réserve : un
+sondage montre que GNAT 13.3 accepte `Global => null` sur une fonction qui lit
+une variable globale, sans un mot. L'aspect reste une documentation du contrat
+pour un futur passage en SPARK ; il n'a été posé que là où il est exact, et
+pas étendu aux heuristiques thread-locales, où il faudrait nommer le contexte
+et où rien ne le vérifierait.
+
+Compteurs : `--selftest` passe à **326** (release, portable) et **339**
+(debug, checked) — les deux assertions ci-dessus. `--bench` identique
+(**467 051 / 1 809 934 / 4 767 382**), perft 30/30, trace de surface
+byte-identique.
+
+## 125. Un seul package pour les paramètres de tuning
+
+Les 89 scalaires réglables (36 de recherche, 53 d'évaluation) étaient répartis
+entre `BBChess.Search` (énumération, 36 défauts, deux tableaux de bornes de 36
+entrées, tous dans le corps) et `BBChess.Eval.Tables` (énumération, 53 défauts,
+une validation en `case`). Aucun fichier ne répondait à « qu'est-ce qui est
+réglable dans ce moteur, quelle est la valeur par défaut, que peut-on écrire ? ».
+
+`BBChess.Tuning` est désormais ce fichier : les trois énumérations, les
+défauts (`Search_Defaults`, `Search_Real_Defaults`, `Eval_Defaults`), les
+valeurs courantes, les bornes (`Search_Min`/`Search_Max` et, nouveauté,
+`Eval_Min`/`Eval_Max`), `Apply`, `Lookup`. C'est une feuille : elle ne dépend
+d'aucun autre package du moteur.
+
+- **Chemin chaud inchangé de forme** : `Search` et `Eval.Tables` gardent un
+  `renames` (`Search_Params`, `Search_Real_Params`, `Params`) sur les tableaux
+  de `Tuning`. Un `renames` n'introduit aucune indirection : `Search_Params
+  (S_Lmp_Base)` reste un accès indexé, et aucun texte de lecture n'a bougé.
+- **Effets de bord là où ils appartiennent** : `Set_Search_Param` demande le
+  nom et le stockage borné à `Tuning`, puis appelle `Sync_TT_Replacement` ;
+  `Set_Search_Real_Param` reconstruit la table LMR ; `Set_Param` de l'éval
+  reconstruit la PST matérielle. Rien de tout cela n'entre dans `Tuning`.
+- **Les deux validations restent distinctes, mais deviennent des données** :
+  la recherche *borne* (vérifié : `S_FUTILITY_MARGIN 999999` donne 32000), et
+  l'éval *lève* (vérifié : `P_PAWN 100000` donne
+  `CONSTRAINT_ERROR : evaluation parameter outside its allowed range`). Le
+  `case` de `Check_Param` est remplacé par les tableaux `Eval_Min`/`Eval_Max` ;
+  les trois messages distincts sont fondus en un seul, qui n'était asserté
+  nulle part.
+- **Aucune valeur recopiée à la main** : les agrégats ont été déplacés
+  verbatim par script, puis le résultat a été prouvé.
+
+Preuves : `--dump-params` **identique au binaire précédent sur ses 319 lignes**
+(noms, valeurs, ordre), `--eval-fens` identique, `--bench` **467 051 / 1 809 934
+/ 4 767 382** identiques, self-tests 326/326 et 339/339, `debug -gnatwe` muet
+sur `obj/` nettoyé.
+
+## 126. Release 2.0.0
+
+La 2.0 est la première version coupée depuis `babachess-2.x`. Elle réunit trois
+chantiers et change le mode de livraison du livre.
+
+- **Livre compilé.** `BBChess.Embedded_Book` porte les 22 688 entrées du livre
+  moteur comme une table Ada (363 008 octets, sha256 `8a7a458c…`), régénérable
+  par `scripts/gen_embedded_book.py`. Le build ne dépend donc plus d'un `.bin`,
+  et l'archive n'en contient plus qu'une copie de commodité. Coût mesuré :
+  1 464 011 octets de source Ada, ~15 s de compilation, +525 Ko sur le binaire
+  release x86-64 (1 156 816 → 1 682 840).
+- **Chaînage `OwnBook` / `BookFile` / embarqué**, dans cet ordre. Vérifié par
+  trois sessions UCI réelles : `OwnBook=false` fait chercher le moteur ; un
+  `BookFile` qui se charge l'emporte (`e2e3` au lieu du `d2d4` embarqué) ; un
+  `BookFile` introuvable imprime `info string book not found` puis répond
+  `b1c3` depuis le livre embarqué. Et le binaire lancé depuis un répertoire sans
+  `books/` joue `e2e4` : le livre est bien dans l'exécutable.
+- **Ada 2022** (voir §122-§124) : les quatre modes en `-gnat2022`, 179 agrégats
+  en `[...]`, nouveautés appliquées là où elles gagnent.
+- **Compteurs** : 331/331 en release et portable, 344/344 avec assertions — les
+  cinq contrôles du livre embarqué (table triée, activation, réponse légale au
+  départ, vingt tirages légaux, libération à la fermeture).
+
+Neutralité : `--bench` **467 051 / 1 809 934 / 4 767 382** identiques à 1.6.1,
+`--eval-fens` byte-identique, paramètres inchangés. Aucun gain Elo n'est
+revendiqué : c'est une version de portabilité et de conditionnement.
+
+Notes de version : `release_notes-2.x/RELEASE_NOTES_2.0.0.md`. Tag annoté
+`v2.0.0` sur `f1fefeb`, qui déclenche le workflow de release : génération du
+livre depuis le binaire tagué (~80 min), quatre archives x86-64 (Linux et
+Windows, bmi2 et portable), contrôle ISA, `SHA256SUMS`, livre en asset séparé,
+puis brouillon ; **publiée** après vérification.
+
+Vérifications faites sur les assets téléchargés, pas sur les builds locaux : les
+`SHA256SUMS` correspondent, les deux binaires Linux répondent `BabaChess 2.0.0`
+et passent 331/331, l'archive portable ne contient **aucune** instruction
+hors baseline dans le code du moteur (les 126 `vpxor`/`vpternlogd`/`shrx`/… du
+binaire statique appartiennent toutes à des clones IFUNC de la libc, choisis à
+l'exécution selon le CPU), et le binaire lancé depuis un répertoire neutre joue
+`b1c3` — le livre est bien dans l'exécutable.

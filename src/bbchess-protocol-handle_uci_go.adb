@@ -94,15 +94,14 @@ begin
      or else (Strength_Cap > 0 and then Clock_Left <= 0.0
               and then not Go.Has_Movetime)
    then
-      Request.Soft_Alloc := 0.0;
-      Request.Hard_Alloc := 0.0;
+      Request := (Request with delta Soft_Alloc => 0.0, Hard_Alloc => 0.0);
    else
       declare
          Alloc : constant BBChess.Clocks.Allocation :=
            Time_For_Next_Move (Go, Pos.Side);
       begin
-         Request.Soft_Alloc := Alloc.Soft;
-         Request.Hard_Alloc := Alloc.Hard;
+         Request := (Request with delta Soft_Alloc => Alloc.Soft,
+                                      Hard_Alloc => Alloc.Hard);
 
          if Alloc.Soft <= 0.0 and then Alloc.Hard <= 0.0 then
             --  Clocks.Immediate: the clock is exhausted. Pondering keeps the
@@ -114,8 +113,8 @@ begin
             --  dead clock.
             if Go.Ponder or else Filter_N > 0 or else UCI_Busy.Busy then
                if not Go.Ponder then
-                  Request.Soft_Alloc := 0.001;
-                  Request.Hard_Alloc := 0.001;
+                  Request := (Request with delta Soft_Alloc => 0.001,
+                                               Hard_Alloc => 0.001);
                end if;
             else
                declare

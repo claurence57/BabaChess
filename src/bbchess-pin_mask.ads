@@ -21,12 +21,10 @@ package BBChess.Pin_Mask is
                     King_Sq           : in Square_Type;
                     Own               : in Bitboard;
                     Enemy_Rook_Queen  : in Bitboard;
-                    Enemy_Bishop_Queen : in Bitboard) return Bitboard;
+                    Enemy_Bishop_Queen : in Bitboard) return Bitboard with Inline;
    -- Bitboard of the Own pieces that are absolutely pinned to King_Sq.
    -- Enemy_Rook_Queen / Enemy_Bishop_Queen are the enemy rook-or-queen and
    -- bishop-or-queen sets; Occ is the total occupancy; Own is the defender's
    -- colour occupancy.
-
-   pragma Inline (Pinned);
 
 end BBChess.Pin_Mask;

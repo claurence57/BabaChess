@@ -1,8 +1,14 @@
 # Construire un moteur d'échecs — guide
 
+> **Documentation BabaChess 2.x.** Ce guide décrit la ligne de développement
+> active (branche `babachess-2.x`, support ARM64 inclus). La ligne 1.x est
+> figée sur `main`, marquée par le tag `v1.x-final` : sa documentation est
+> celle de ce commit, conservée dans l'historique Git. Les chapitres ci-dessous
+> peuvent donc diverger de la 1.x — c'est voulu, ils décrivent le moteur 2.x.
+
 Ce guide explique, de façon **générale et pédagogique**, comment on développe un
 moteur d'échecs : les concepts, les composants et les compromis. Il prend
-**BabaChess** (moteur bitboard en Ada 2012) comme exemple concret, avec des
+**BabaChess** (moteur bitboard en Ada 2022) comme exemple concret, avec des
 renvois vers le code (`src/`) et vers la documentation technique (`src/doc/`).
 
 Il ne décrit **pas** l'historique ni les étapes de développement du projet : ce
@@ -20,6 +26,7 @@ Chaque chapitre existe en **français** (`*-fr.md`) et en **anglais** (`*-en.md`
 6. [Tables de finales](06-endgame-tablebases-fr.md) — Syzygy WDL/DTZ, règle des 50 coups.
 7. [Tests et réglage](07-testing-fr.md) — perft, self-tests, symétrie, SPRT, Texel/SPSA.
 8. [Feuille de route et limites](08-roadmap-and-limits-fr.md) — du moteur naïf au moteur fort, plafond classique, NNUE.
+9. [Construction et portage ARM64](10-build-arm64-fr.md) — build natif et croisé, modèle mémoire, validation et limites.
 
 ## En anglais
 

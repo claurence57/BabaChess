@@ -14,10 +14,9 @@ use BBChess.Board;
 package BBChess.Perft is
 
    --  A perft leaf count can exceed 2**31 (Kiwipete at depth 6 already
-   --  counts 8.03 billion leaves), so the counter is 64 bits wide: the
-   --  recursive sum can no longer silently wrap the way the former
-   --  Natural did in release builds (a negative count was reported
-   --  instead of being refused).
+   --  counts 8.03 billion leaves), so the counter is 64 bits wide: the sum
+   --  is exact, and an overflow would be a bug rather than a wrapped count
+   --  silently reported as a negative number.
    type Count_Type is new Interfaces.Unsigned_64;
 
    function Nodes (Position : in out Position_Type; Depth : in Natural)

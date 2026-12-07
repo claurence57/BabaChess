@@ -25,17 +25,14 @@ package BBChess.Board is
 
    type Bitboard is mod 2 ** 64;
 
-   function File_Of (Square : in Square_Type) return Natural is (Square mod 8);
-   function Rank_Of (Square : in Square_Type) return Natural is (Square / 8);
-
-   pragma Inline (File_Of);
-   pragma Inline (Rank_Of);
+   function File_Of (Square : in Square_Type) return Natural is (Square mod 8) with Inline;
+   function Rank_Of (Square : in Square_Type) return Natural is (Square / 8) with Inline;
 
    --  Static, read-only mask with exactly one bit set for each square. An
    --  aggregate avoids elaboration code and any package-elaboration ordering.
    type Bit_Table_Type is array (Square_Type) of Bitboard;
    Bit : constant Bit_Table_Type :=
-     (0 => 16#0000000000000001#, 1 => 16#0000000000000002#,
+     [0 => 16#0000000000000001#, 1 => 16#0000000000000002#,
       2 => 16#0000000000000004#, 3 => 16#0000000000000008#,
       4 => 16#0000000000000010#, 5 => 16#0000000000000020#,
       6 => 16#0000000000000040#, 7 => 16#0000000000000080#,
@@ -66,7 +63,7 @@ package BBChess.Board is
       56 => 16#0100000000000000#, 57 => 16#0200000000000000#,
       58 => 16#0400000000000000#, 59 => 16#0800000000000000#,
       60 => 16#1000000000000000#, 61 => 16#2000000000000000#,
-      62 => 16#4000000000000000#, 63 => 16#8000000000000000#);
+      62 => 16#4000000000000000#, 63 => 16#8000000000000000#];
 
    --  A distinct bounded type admits either no square or a real board square.
    --  Keeping Ep_None outside Square_Type preserves the existing layout and
@@ -90,30 +87,46 @@ package BBChess.Board is
    --  the documented choke point for keeping the tuple coherent. The
    --  side to move, the castling rights and the en-passant square remain
    --  direct fields: they are position identity, not derived data.
-   type Derived_State is private;
+   type Derived_State is private
+     with Default_Initial_Condition => Is_Empty_State (Derived_State);
+   --  The derived state a freshly declared position carries: no key, no
+   --  material, clocks at their start values. GNAT 13.3 accepts the aspect
+   --  but does not check it, so the self tests exercise the predicate at run
+   --  time instead of trusting the aspect.
+
+   function Is_Empty_State (State : in Derived_State) return Boolean;
+   --  Predicate of the Default_Initial_Condition above.
 
    type Position_Type is
       record
          Board       : Board_State;
          Side        : Color_Type := White;
-         Castle      : Castle_Rights_Type := (others => (others => False));
+         Castle      : Castle_Rights_Type := [others => [others => False]];
          En_Passant  : En_Passant_Type := Ep_None;
          Derived     : Derived_State;
       end record;
+   --  A default-initialized position is the empty one (no piece, empty
+   --  clocks); Derived_State carries that invariant as a
+   --  Default_Initial_Condition, and the self tests assert it on a freshly
+   --  declared Position_Type too.
 
    --  Derived-state readers. Plain inlineable accessors (no contracts), so
    --  every build keeps the hot path flat.
-   function Hash_Key (Position : in Position_Type) return Bitboard;
-   function Material (Position : in Position_Type) return Integer;
-   function Halfmove (Position : in Position_Type) return Natural;
-   function Fullmove (Position : in Position_Type) return Positive;
+   function Hash_Key (Position : in Position_Type) return Bitboard
+     with Inline, Global => null;
+   function Material (Position : in Position_Type) return Integer
+     with Inline, Global => null;
+   function Halfmove (Position : in Position_Type) return Natural
+     with Inline, Global => null;
+   function Fullmove (Position : in Position_Type) return Positive
+     with Inline, Global => null;
 
    procedure Set_Derived_State
      (Position  : in out Position_Type;
       Key        : in Bitboard;
       Material   : in Integer;
       Halfmove   : in Natural;
-      Fullmove   : in Positive);
+      Fullmove   : in Positive) with Inline;
    --  The only write path for the derived state. Make_Move and Unmake_Move
    --  call it with their incrementally computed tuple, Load and
    --  Start_Position with a fresh one. Callers must pass a tuple consistent
@@ -133,23 +146,23 @@ package BBChess.Board is
    --  Intended for load time and diagnostics, never for the hot path.
 
    function Piece_Board
-     (Position : in Position_Type; Piece : in Piece_Type) return Bitboard;
+     (Position : in Position_Type; Piece : in Piece_Type) return Bitboard with Inline;
    --  Read-only view of one piece bitboard.
 
-   function Piece_Boards (Position : in Position_Type) return Piece_Board_Array;
-   function Color_Boards (Position : in Position_Type) return Color_Board_Array;
+   function Piece_Boards (Position : in Position_Type) return Piece_Board_Array with Inline;
+   function Color_Boards (Position : in Position_Type) return Color_Board_Array with Inline;
    --  Snapshots by value for algorithms such as SEE that mutate a compact,
    --  private working copy. Changing a snapshot cannot corrupt Position.
 
    function Color_Board (Position : in Position_Type; Color : in Color_Type)
-     return Bitboard;
+     return Bitboard with Inline;
    --  Incrementally maintained union of the six piece boards of Color.
 
-   function Occupancy (Position : in Position_Type) return Bitboard;
+   function Occupancy (Position : in Position_Type) return Bitboard with Inline;
    --  Incrementally maintained union of every piece board.
 
    function Is_Empty (Position : in Position_Type; Square : in Square_Type)
-     return Boolean;
+     return Boolean with Inline;
    --  True when no piece stands on Square.
 
    function Piece_On
@@ -161,7 +174,7 @@ package BBChess.Board is
    function Piece_At
      (Position : in Position_Type;
       Square   : in Square_Type;
-      Piece    : out Piece_Type) return Boolean;
+      Piece    : out Piece_Type) return Boolean with Inline;
    --  Look up the piece standing on Square. Returns True (and fills Piece)
    --  when Square is occupied, False when it is empty.
 
@@ -215,25 +228,17 @@ package BBChess.Board is
    --  Index of the least significant set bit. The GCC intrinsic is undefined
    --  for zero, so this public precondition is part of the API.
 
-   function Popcount (Board : in Bitboard) return Natural;
+   function Popcount (Board : in Bitboard) return Natural with Inline;
    --  Number of set bits (population count).
 
    --  Hot cross-unit primitives: inlined into callers under -gnatN.
-   pragma Inline (Piece_Board);
-   pragma Inline (Piece_Boards);
-   pragma Inline (Color_Boards);
-   pragma Inline (Piece_At);
-   pragma Inline (Color_Board);
-   pragma Inline (Occupancy);
-   pragma Inline (Is_Empty);
-   pragma Inline (Hash_Key);
-   pragma Inline (Material);
-   pragma Inline (Halfmove);
-   pragma Inline (Fullmove);
-   pragma Inline (Set_Derived_State);
 #if ASSERTS then
    --  GNAT does not enforce Pre/Post on subprograms inlined at -O3. Keep the
-   --  checked/debug builds honest; release retains the zero-cost hot path.
+   --  checked/debug builds honest: no inlining, so the contracts run. Release
+   --  asks for the opposite and keeps the zero-cost hot path. The two pragmas
+   --  are mutually exclusive by construction: an aspect Inline plus a
+   --  No_Inline pragma on the same entity is a warning ("both specified"),
+   --  which -gnatwe would turn into a build failure.
    pragma No_Inline (Piece_On);
    pragma No_Inline (Lowest_Bit);
    pragma No_Inline (Put_Piece);
@@ -246,7 +251,6 @@ package BBChess.Board is
    pragma Inline (Remove_Piece);
    pragma Inline (Move_Piece);
 #end if;
-   pragma Inline (Popcount);
 
 private
 
@@ -257,10 +261,10 @@ private
 
    type Board_State is
       record
-         Pieces    : Piece_Board_Array := (others => 0);
+         Pieces    : Piece_Board_Array := [others => 0];
          All_Occ   : Bitboard := 0;
-         Color_Occ : Color_Board_Array := (others => 0);
-         Squares   : Square_Piece_Array := (others => White_Pawn);
+         Color_Occ : Color_Board_Array := [others => 0];
+         Squares   : Square_Piece_Array := [others => White_Pawn];
       end record;
 
    --  The derived state, private on purpose (see the spec comments): the

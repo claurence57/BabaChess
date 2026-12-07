@@ -201,7 +201,7 @@ package body BBChess.Fen is
    --  the move generator trusts them and does not re-check the rook.
    function Parse_Castling (Text : in String) return Castle_Rights_Type is
       Value  : constant String := Field_Required (Text, 3, "castling");
-      Rights : Castle_Rights_Type := (others => (others => False));
+      Rights : Castle_Rights_Type := [others => [others => False]];
    begin
       if Value = "-" then
          return Rights;
@@ -458,11 +458,12 @@ package body BBChess.Fen is
          Buf (Last) := C;
       end Put;
 
+      --  Natural'Image keeps the leading space of a positive value; the
+      --  protocol wants the bare number. A declare expression says it
+      --  without a nested body.
       function Img (N : in Natural) return String is
-         S : constant String := Natural'Image (N);
-      begin
-         return S (S'First + 1 .. S'Last);
-      end Img;
+        (declare S : constant String := Natural'Image (N);
+         begin S (S'First + 1 .. S'Last));
    begin
       --  Ranks from the 8th down, files from a to h.
       for Rank in reverse 0 .. 7 loop

@@ -89,15 +89,15 @@ ci-dessous restent la référence.
 
 | Mode | Ada (`Switches ("ada")`) | C (`Switches ("c")`) |
 |---|---|---|
-| **release** | `-gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
-| **checked** | `-gnat2012 -gnata -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
-| **portable** | `-gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -march=x86-64` | `-O3 -march=x86-64` |
-| **debug** | `-gnat2012 -gnata -g -gnatep=../src/prep.data` | `-O0 -g` |
+| **release** | `-gnat2022 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
+| **checked** | `-gnat2022 -gnata -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
+| **portable** | `-gnat2022 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -march=x86-64` | `-O3 -march=x86-64` |
+| **debug** | `-gnat2022 -gnata -g -gnatep=../src/prep.data` | `-O0 -g` |
 
 `release`, `checked` et `debug` reçoivent en plus `$(BABA_ARCH_FLAGS)` (externe,
 vide par défaut), que le Makefile utilise pour ajouter le commutateur ISA du CPU
 (`-march=x86-64-v3`, `-march=native`, …). **`portable` jamais** : le Makefile ne
-lui passe aucun commutateur d'architecture, et le fichier de projet ignore
+lui passe que la famille de cible, et le fichier de projet ignore
 `Arch_Switches` dans ce mode, donc `make portable ARCH=v3` ne peut pas glisser
 un commutateur ISA de l'hôte dans un binaire destiné à d'autres machines.
 
@@ -121,7 +121,8 @@ un commutateur ISA de l'hôte dans un binaire destiné à d'autres machines.
   n'a pas de `-march=generic` : « generic » n'est qu'un CPU pour `-mtune`, et
   `-mtune=generic` est déjà le défaut). Tourne sur **tout x86-64**, avec le
   repli logiciel PEXT de `bbchess-bits.c` (≈ 25 % plus lent) ; c'est le mode à
-  distribuer pour un CPU ancien.
+  distribuer pour un CPU ancien. Sur AArch64, ce même mode compile en
+  `-march=armv8-a`.
   La vérification est mécanique : `objdump -d bin/babachess | grep -E
   '\b(popcnt|pext|pdep|shlx|shrx|andn|blsr|vpxor|vpermd)\b'` ne doit rien
   trouver dans un binaire portable, et en trouve beaucoup dans un binaire

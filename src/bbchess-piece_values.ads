@@ -1,8 +1,8 @@
 --
 --  AdaChess-BB : piece values
 --
---  Two distinct value tables, formerly duplicated (and subtly different)
---  inside BBChess.Search and BBChess.See:
+--  Two distinct value tables, deliberately separate because their purposes
+--  differ:
 --
 --    * Ordering_Value : move ordering / MVV-LVA / quiescence victim values.
 --      The king is 0 because it never takes part in a material comparison.
@@ -21,13 +21,10 @@ use BBChess.Eval;
 
 package BBChess.Piece_Values is
 
-   function Ordering_Value (Kind : in Kind_Type) return Score_Type;
+   function Ordering_Value (Kind : in Kind_Type) return Score_Type with Inline;
    -- Centipawn value used by the search move ordering (King = 0).
 
-   function SEE_Value (Kind : in Kind_Type) return Score_Type;
+   function SEE_Value (Kind : in Kind_Type) return Score_Type with Inline;
    -- Centipawn value used by the static exchange evaluation (King = 10_000).
-
-   pragma Inline (Ordering_Value);
-   pragma Inline (SEE_Value);
 
 end BBChess.Piece_Values;

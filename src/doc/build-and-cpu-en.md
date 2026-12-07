@@ -89,15 +89,15 @@ below remain the reference.
 
 | Mode | Ada (`Switches ("ada")`) | C (`Switches ("c")`) |
 |---|---|---|
-| **release** | `-gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
-| **checked** | `-gnat2012 -gnata -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
-| **portable** | `-gnat2012 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -march=x86-64` | `-O3 -march=x86-64` |
-| **debug** | `-gnat2012 -gnata -g -gnatep=../src/prep.data` | `-O0 -g` |
+| **release** | `-gnat2022 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
+| **checked** | `-gnat2022 -gnata -gnatN -O3 -gnatf -gnatep=../src/prep.data -gnateDREL -mpopcnt -mbmi -mbmi2 -flto` | `-O3 -mpopcnt -mbmi -mbmi2` |
+| **portable** | `-gnat2022 -gnatp -gnatN -O3 -gnatf -gnatep=../src/prep.data -march=x86-64` | `-O3 -march=x86-64` |
+| **debug** | `-gnat2022 -gnata -g -gnatep=../src/prep.data` | `-O0 -g` |
 
 `release`, `checked` and `debug` additionally receive `$(BABA_ARCH_FLAGS)`
 (external, empty by default), which the Makefile uses to add the CPU ISA switch
 (`-march=x86-64-v3`, `-march=native`, …). **`portable` never does**: the
-Makefile passes it no architecture switch at all, and the project file ignores
+Makefile passes it the target family only, and the project file ignores
 `Arch_Switches` in that mode, so `make portable ARCH=v3` cannot smuggle a host
 ISA switch into a binary meant for other machines.
 
@@ -121,7 +121,8 @@ ISA switch into a binary meant for other machines.
   `-march=x86-64` (GCC has no `-march=generic`: "generic" is an `-mtune` CPU
   only, and `-mtune=generic` is already the default). It runs on **any
   x86-64**, with the software PEXT fallback of `bbchess-bits.c` (≈ 25% slower),
-  and is the mode to distribute for an older CPU.
+  and is the mode to distribute for an older CPU. On AArch64 the same mode
+  compiles with `-march=armv8-a`.
   Verification is mechanical: `objdump -d bin/babachess | grep -E
   '\b(popcnt|pext|pdep|shlx|shrx|andn|blsr|vpxor|vpermd)\b'` must find nothing
   in a portable build and finds plenty in a release build on an AVX2 host.

@@ -7,8 +7,8 @@
 --  answer. The occupancy is therefore always up to date, which makes x-ray
 --  (sliding) attackers appear as soon as the piece in front of them is gone.
 --  The sequence is generated forward once (Exchange), then folded backward
---  from the deepest reply with the same "a side may decline" rule the former
---  recursion used.
+--  from the deepest reply with the same "a side may decline" rule as the
+--  recursive formulation.
 --
 --  The working copy only needs the twelve piece bitboards, the total
 --  occupancy and the two colour occupancies: the exchange never looks at the
@@ -35,9 +35,9 @@ package body BBChess.See is
    --  Bitboard-only snapshot of a board, mutated by the exchange.
    type See_Board is
       record
-         Pieces    : Piece_Board_Array := (others => 0);
+         Pieces    : Piece_Board_Array := [others => 0];
          All_Occ   : Bitboard := 0;
-         Color_Occ : Color_Board_Array := (others => 0);
+         Color_Occ : Color_Board_Array := [others => 0];
       end record;
    --  The only object of this type (in Static_Exchange_Value) is fully
    --  assigned before any read, so the default zero-fill would be pure

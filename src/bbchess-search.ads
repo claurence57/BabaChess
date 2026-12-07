@@ -15,6 +15,9 @@ use BBChess.Board;
 with BBChess.Moves;
 use BBChess.Moves;
 
+with BBChess.Switches;
+use BBChess.Switches;
+
 with BBChess.Movegen;
 
 with Ada.Exceptions;
@@ -50,7 +53,7 @@ package BBChess.Search is
    -- Record the keys of every position of the game so far (including the
    -- current one). Called before each timed search.
 
-   procedure Set_UCI_Mode (On : in Boolean);
+   procedure Set_UCI_Mode (State : in Switch);
    -- Enable/disable the UCI "info" output. When on, each completed
    -- iteration prints "info depth D score cp|mate X time T nodes N nps S
    -- pv m1 m2 ..." (the PV is extracted from the transposition table).
@@ -187,73 +190,8 @@ package BBChess.Search is
    -- and in DEVELOPMENT.md §71.
 
    -- Integer margins / ordering scores.
-   type Search_Param_Id is
-     (S_Futility_Margin,
-      S_Futility_Base,
-      S_Razor_Margin,
-      S_Aspiration_Window,
-      S_Delta_Margin,
-      S_Max_Q_Depth,
-      S_Null_Red_Base,
-      S_Null_Red_Div,
-      S_Lmp_Base,
-      S_Lmp_Quad,
-      S_Check_Ext_Min_Depth,
-      S_Check_Ext_Ply_Guard,
-      S_Counter_Score,
-      S_Cont_History_Weight,
-      S_History_Max,
-      --  Experimental search features (each neutral at its default).
-      S_Rfp_Depth,        -- reverse futility up to this depth (1 = historical)
-      S_Rfp_Step,         -- extra RFP margin per ply beyond depth 1
-      S_Qs_TT,            -- 1 = quiescence probes / stores the TT
-      --  Time allocation (BBChess.Clocks.Clock_Based), in hundredths where a
-      --  fraction is meant: defaults reproduce the historical policy.
-      S_Tm_Div,           -- moves-to-go estimate when the GUI announces none
-      S_Tm_Hard_100,      -- hard limit, in percent of the soft one
-      S_Tm_Inc_100,       -- increment added to the soft budget, in percent
-      S_Bad_Capture,      -- 1 = SEE-losing captures ordered after quiet moves
-      --  Transposition-table replacement policy (S_Tt_Replace = 1): each slot
-      --  gets a keep-score (depth + PV bonus - age penalty) and the lower of
-      --  the two is replaced; 0 keeps the historical depth/age rule.
-      S_Tt_Replace,       -- 1 = scored (depth + PV - age) replacement
-      S_Tt_Pv_Bonus,      -- plies of extra value for an exact (PV) entry
-      S_Tt_Age_Penalty,   -- value lost by an entry of an older generation
-      --  ProbCut: at a non-PV node deep enough, a capture with a high static
-      --  exchange value (>= S_Probcut_Margin) is searched with beta raised by
-      --  that margin and a reduced depth; if the probe already beats the
-      --  raised bound the node is refuted without the full-width search.
-      S_Probcut,          -- 1 = ProbCut enabled
-      S_Probcut_Depth,    -- minimum remaining depth
-      S_Probcut_Margin,   -- beta raise and SEE threshold (centipawns)
-      S_Probcut_Red,      -- depth reduction of the probe
-      S_Probcut_Max,      -- maximum number of captures probed
-      S_Lmr_Hist,         -- history units per LMR ply adjustment (0 = off)
-      S_Asp_Grow,         -- 1 = aspiration window widened gradually
-      --  Syzygy DTZ root (0 = off): when on, a root position in the 50-move
-      --  zone (halfmove >= S_Syzygy_Root_Min_Hm) with at most
-      --  S_Syzygy_Root_Max_Pieces men is played by the DTZ-optimal move.
-      S_Syzygy_Root,          -- 1 = probe DTZ at the root
-      S_Syzygy_Root_Max_Pieces,
-      S_Syzygy_Root_Min_Hm,
-      --  Contempt (the value of a draw, UCI option "Contempt"): a drawn
-      --  position is scored -S_Contempt for the side to move. Positive values
-      --  make the engine avoid draws, negative ones make it seek them; 0 (the
-      --  default) is the objective value and leaves the search bit-identical.
-      --  Applied to the search's draws only (repetition, stalemate, dead
-      --  positions, the fifty-move draw), never to a Syzygy verdict.
-      S_Contempt);
-
-   type Search_Param_Array is array (Search_Param_Id) of Integer;
-
    -- Real constants of the late-move-reduction log formula
    -- R = Lmr_Base + Log(depth) * Log(move) / Lmr_Divisor.
-   type Search_Real_Param_Id is
-     (S_Lmr_Base,
-      S_Lmr_Divisor);
-
-   type Search_Real_Param_Array is array (Search_Real_Param_Id) of Float;
-
    procedure Set_Search_Param (Name : in String; Value : in Integer);
    -- Override one integer search parameter by name ("S_FUTILITY_BASE 120").
    -- An unknown name is ignored; the LMR table is rebuilt when needed.

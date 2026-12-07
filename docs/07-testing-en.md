@@ -18,9 +18,10 @@ promotion), never a strength improvement.
 Around perft sits an internal battery: bitboard primitives, Zobrist hashing,
 packed move round-trips, FEN validation, search sanity, repetition and SEE.
 One failure must stop everything. BabaChess runs it with `./bin/babachess
---selftest` (322 checks in release/portable, 335 with assertions, non-zero exit
+--selftest` (331 checks in release/portable, 344 with assertions, non-zero exit
 on failure), driven by
-`BBChess.Self_Tests` (`src/bbchess-self_tests.adb`) and counted by
+`BBChess.Self_Tests` (one child package per domain, `src/bbchess-self-tests*.adb`)
+and counted by
 `BBChess.Test_Harness`; `scripts/perft_suite.sh` cross-checks perft, and
 `--perft <FEN> <depth>` exposes it manually.
 
@@ -142,7 +143,7 @@ and restored.
 The workflow is a loop: change the code, build `release`, run `./bin/babachess
 --selftest`, compare `--bench 9`, then decide with `scripts/sprt.sh` passing the
 previous binary as the baseline. The supporting files are `BBChess.Self_Tests`
-(`src/bbchess-self_tests.adb`), `scripts/perft_suite.sh`, `scripts/sym_check.py`,
+(`src/bbchess-self-tests*.adb`), `scripts/perft_suite.sh`, `scripts/sym_check.py`,
 `scripts/sprt.sh`, `scripts/texel.py` and `scripts/spsa.py`. Each instrument is
 described in `src/doc/outils-et-tests-en.md`.
 
@@ -151,8 +152,9 @@ described in `src/doc/outils-et-tests-en.md`.
 - `src/doc/outils-et-tests-en.md`: reference documentation of the test and
   measurement tools (`--selftest`, perft, `--bench`, `--eval-fens`, `--params`,
   SPRT, tuners).
-- `src/bbchess-self_tests.adb`: the internal battery (`BBChess.Self_Tests`), run
-  by `--selftest` and counted by `BBChess.Test_Harness`.
+- `src/bbchess-self_tests*.adb`: the internal battery (`BBChess.Self_Tests`, one
+  child package per domain), run by `--selftest` and counted by
+  `BBChess.Test_Harness`.
 - `AGENTS.md`: build modes, the golden rule, and how to run the bench and
   matches.
 - `scripts/`: `perft_suite.sh`, `sym_check.py`, `sprt.sh`, `texel.py` and

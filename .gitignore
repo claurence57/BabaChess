@@ -29,7 +29,9 @@ bin/
 
 gmon.out
 perf.data*
-scripts/__pycache__/
+# Python bytecode: never commit it, wherever the tools live.
+__pycache__/
+*.py[cod]
 build/
 dist/
 # Syzygy tablebase files must never be committed (they are large and live

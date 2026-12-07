@@ -1,8 +1,14 @@
 # How to build a chess engine — guide
 
+> **BabaChess 2.x documentation.** This guide describes the active development
+> line (branch `babachess-2.x`, ARM64 support included). The 1.x line is frozen
+> on `main`, marked by the `v1.x-final` tag: its documentation is the one at
+> that commit, preserved in the Git history. The chapters below may therefore
+> diverge from 1.x — deliberately, since they describe the 2.x engine.
+
 This guide explains, in a **general and pedagogical** way, how a chess engine is
 developed: the concepts, the components and the trade-offs. It uses
-**BabaChess** (a bitboard engine in Ada 2012) as a concrete example, with
+**BabaChess** (a bitboard engine in Ada 2022) as a concrete example, with
 pointers to the code (`src/`) and to the technical documentation (`src/doc/`).
 
 It does **not** describe the project's history or development steps: those are
@@ -20,6 +26,7 @@ Every chapter exists in **English** (`*-en.md`) and in **French** (`*-fr.md`).
 6. [Endgame tablebases](06-endgame-tablebases-en.md) — Syzygy WDL/DTZ, the 50-move rule.
 7. [Testing and tuning](07-testing-en.md) — perft, self-tests, symmetry, SPRT, Texel/SPSA.
 8. [Roadmap and limits](08-roadmap-and-limits-en.md) — from a naive engine to a strong one, the classic ceiling, NNUE.
+9. [ARM64 build and porting](10-build-arm64-en.md) — native and cross builds, the memory model, validation and limits.
 
 ## In French
 

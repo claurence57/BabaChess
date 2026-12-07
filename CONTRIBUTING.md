@@ -1,7 +1,7 @@
 # Contributing to BabaChess
 
 Thanks for your interest in BabaChess, a bitboard chess engine written in
-**Ada 2012**. This file explains how to build it, how to test it, and the rules
+**Ada 2022**. This file explains how to build it, how to test it, and the rules
 that any change must follow.
 
 ## Ground rules
@@ -22,7 +22,7 @@ BabaChess is developed with a strict evidence discipline:
 
 ## Build
 
-Requires **GNAT** (Ada 2012) and **gprbuild**.
+Requires **GNAT 13 or newer** (Ada 2022) and **gprbuild**.
 
 ```bash
 make                       # release, ISA auto-detected from the host CPU
@@ -43,6 +43,7 @@ modes, or `--bench` numbers are meaningless.
 ## Test
 
 ```bash
+make check                    # --selftest + docs parity + style gate
 ./bin/babachess --selftest    # perft 1-5, Zobrist, FEN, search, SEE, protocol
 ./bin/babachess --bench 9     # 8 fixed positions at depth 9 -> nodes/time/knps
 python3 scripts/sym_check.py  # evaluation symmetry, >=3000 positions
@@ -50,6 +51,19 @@ python3 scripts/sym_check.py  # evaluation symmetry, >=3000 positions
 
 CI builds `debug` with warnings as errors (`-gnatwe`), then `release`,
 `portable` and `checked`, and runs `--selftest` on each.
+
+## Opening book (`book/`)
+
+The Polyglot book is a generated artifact, and its tooling lives in `book/`
+(see `book/README.md`). It needs `python-chess` (the project venv):
+
+```bash
+make book BOOK_ARGS="--from-pgn games.pgn"   # generate books/book.bin
+make book-check                             # structure + legality of every reachable move
+make book-report                            # depth, branching, diversity
+```
+
+Never commit `books/book.bin`; the release workflow embeds it in the archives.
 
 ## Measure strength (SPRT)
 
@@ -83,8 +97,11 @@ Any tuned set must be confirmed by a long SPRT before adoption.
 
 ## Style
 
-- Ada 2012; match the existing naming and the file/unit convention
+- Ada 2022; match the existing naming and the file/unit convention
   (`BBChess.Search.PV` -> `bbchess-search-pv.adb`).
+- Mechanical layout is enforced, not argued: `python3 scripts/check_style.py`
+  fails on any line over 100 columns, on tabs and on trailing whitespace. CI
+  runs it next to the documentation check, so a wide line is a red build.
 - Never suppress type errors, never leave an empty exception handler.
 - Keep the hot path free of per-node allocation and of work that changes the
   search tree unintentionally.

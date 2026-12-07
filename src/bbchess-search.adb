@@ -17,7 +17,6 @@
 with Ada.Real_Time;
 use Ada.Real_Time;
 
-with Ada.Characters.Handling;
 
 with Ada.Numerics.Elementary_Functions;
 
@@ -30,6 +29,9 @@ use BBChess.Hash;
 
 with BBChess.Pieces;
 use BBChess.Pieces;
+
+with BBChess.Tuning;
+use BBChess.Tuning;
 
 with BBChess.Movegen;
 use BBChess.Movegen;
@@ -53,6 +55,7 @@ with BBChess.Tunable;
 with BBChess.Search.TT;
 with BBChess.Search.Report;
 
+
 package body BBChess.Search is
 
    use BBChess.Search.TT;
@@ -68,167 +71,28 @@ package body BBChess.Search is
    Max_Ply        : constant := 128;
 
    -- Tunable search parameters (declared in the spec, see the Set / Load /
-   -- Dump interface). The defaults of the original constants are the former
-   -- hard-coded values; the experimental features at the end are documented
-   -- at their defaults below.
-   Search_Params : Search_Param_Array :=
-     (S_Futility_Margin      => 180,
-      S_Futility_Base        => 120,
-      S_Razor_Margin         => 300,
-      S_Aspiration_Window    => 40,
-      S_Delta_Margin         => 200,
-      S_Max_Q_Depth          => 8,
-      S_Null_Red_Base        => 3,
-      S_Null_Red_Div         => 4,
-      S_Lmp_Base             => 4,
-      S_Lmp_Quad             => 1,
-      S_Check_Ext_Min_Depth  => 1,
-      S_Check_Ext_Ply_Guard  => 4,
-      S_Counter_Score        => 800_000,
-      S_Cont_History_Weight  => 6,
-      S_History_Max          => 16_384,
-      --  Search campaign (DEVELOPMENT.md §71): RFP up to depth 6, the
-      --  quiescence TT, SEE-losing captures after the quiet moves and the
-      --  gradual aspiration window are on (combined SPRT PASS, +93 Elo).
-      S_Rfp_Depth            => 6,
-      S_Rfp_Step             => 80,
-      S_Qs_TT                => 1,
-      --  Time allocation: divisor 30, hard = 2 x soft, 75 % of the increment
-      --  (the historical policy, now tunable; see BBChess.Clocks).
-      S_Tm_Div               => 30,
-      S_Tm_Hard_100          => 200,
-      S_Tm_Inc_100           => 75,
-      S_Bad_Capture          => 1,
-      --  TT replacement policy: keep-score = depth + PV bonus - age penalty,
-      --  the lower of the two bucket entries makes way (0 = the historical
-      --  "deeper wins, stale first" rule). SPRT PASS vs the previous build at
-      --  20 000 nodes/move, Hash 8 MiB: +8,1 +/- 2,9 Elo (nElo +42 +/- 15,
-      --  LLR +2,97, H1 accepted at 2022 games); the released setting
-      --  (10+0.1, Hash 64 MiB) gives +8,7 +/- 17,7 over 800 games, i.e. the
-      --  same point estimate, unresolved -- DEVELOPMENT.md §93.
-      S_Tt_Replace           => 1,
-      S_Tt_Pv_Bonus          => 4,
-      S_Tt_Age_Penalty       => 24,
-      --  ProbCut (S_Probcut): at a non-PV node deep enough, a capture with a
-      --  static exchange value >= S_Probcut_Margin is searched with beta
-      --  raised by that margin at a reduced depth; a probe that beats the
-      --  raised bound refutes the node without the full-width search.
-      --  SPRT PASS vs the previous build at 20 000 nodes/move, Hash 8 MiB:
-      --  +38,2 +/- 14,3 Elo (nElo +44 +/- 16, LLR +2,96, H1 at 1744 games)
-      --  with margin 170 / max 8; margin 200 / max 3 was neutral
-      --  (-0,0 +/- 10,5 over 3000 games) -- DEVELOPMENT.md §94.
-      S_Probcut              => 1,
-      S_Probcut_Depth        => 5,
-      S_Probcut_Margin       => 170,
-      S_Probcut_Red          => 4,
-      S_Probcut_Max          => 8,
-      S_Lmr_Hist             => 8_192,
-      S_Asp_Grow             => 1,
-      --  Syzygy DTZ root: off by default (strict SPRT baseline).
-      S_Syzygy_Root          => 0,
-      S_Syzygy_Root_Max_Pieces => 7,
-      S_Syzygy_Root_Min_Hm   => 80,
-      --  Draw value (UCI "Contempt"): 0 = an objective draw, which keeps the
-      --  search tree identical; positive values make the engine avoid draws.
-      S_Contempt             => 0);
+   -- Dump interface). The defaults are the tuned values of the reference
+   -- build; the experimental features at the end are documented at their
+   -- defaults below.
+   --  The tunable values live in BBChess.Tuning, which owns the defaults and
+   --  the allowed ranges. A rename keeps every reader below unchanged and
+   --  compiles to the same indexed load.
+   Search_Params      : Search_Param_Array renames Tuning.Search_Values;
+   Search_Real_Params : Search_Real_Param_Array renames Tuning.Search_Real_Values;
 
-   Search_Real_Params : Search_Real_Param_Array :=
-     (S_Lmr_Base     => 0.75,
-      S_Lmr_Divisor  => 2.25);
+
+
+
 
    -- Allowed ranges: Set_Search_Param clamps a tuned value to them. The
    -- integer ranges also keep the arithmetic below (margins multiplied by the
    -- depth, quiescence depth, ordering scores) well inside a 32-bit Integer.
-   Search_Param_Min : constant Search_Param_Array :=
-     (S_Futility_Margin      => -32_000,
-      S_Futility_Base        => -32_000,
-      S_Razor_Margin         => -32_000,
-      S_Aspiration_Window    => 0,
-      S_Delta_Margin         => 0,
-      S_Max_Q_Depth          => 0,
-      S_Null_Red_Base        => 0,
-      S_Null_Red_Div         => 1,
-      S_Lmp_Base             => 0,
-      S_Lmp_Quad             => 0,
-      S_Check_Ext_Min_Depth  => 0,
-      S_Check_Ext_Ply_Guard  => 0,
-      S_Counter_Score        => 0,
-      S_Cont_History_Weight  => 0,
-      S_History_Max          => 0,
-      S_Rfp_Depth            => 0,
-      S_Rfp_Step             => 0,
-      S_Qs_TT                => 0,
-      S_Tm_Div               => 1,
-      S_Tm_Hard_100          => 100,
-      S_Tm_Inc_100           => 0,
-      S_Bad_Capture          => 0,
-      S_Tt_Replace           => 0,
-      S_Tt_Pv_Bonus          => 0,
-      S_Tt_Age_Penalty       => 0,
-      S_Probcut              => 0,
-      S_Probcut_Depth        => 0,
-      S_Probcut_Margin       => 0,
-      S_Probcut_Red          => 0,
-      S_Probcut_Max          => 0,
-      S_Lmr_Hist             => 0,
-      S_Asp_Grow             => 0,
-      S_Syzygy_Root          => 0,
-      S_Syzygy_Root_Max_Pieces => 0,
-      S_Syzygy_Root_Min_Hm   => 0,
-      S_Contempt             => -100);
 
-   Search_Param_Max : constant Search_Param_Array :=
-     (S_Futility_Margin      => 32_000,
-      S_Futility_Base        => 32_000,
-      S_Razor_Margin         => 32_000,
-      S_Aspiration_Window    => 32_000,
-      S_Delta_Margin         => 32_000,
-      S_Max_Q_Depth          => 128,
-      S_Null_Red_Base        => 128,
-      S_Null_Red_Div         => 128,
-      S_Lmp_Base             => 256,
-      S_Lmp_Quad             => 8,
-      S_Check_Ext_Min_Depth  => 4,
-      S_Check_Ext_Ply_Guard  => 64,
-      S_Counter_Score        => 799_999,
-      --  Bounded to keep the quiet-move ordering term sane: at the default
-      --  History_Max (16_384) the largest term is 16_384 * (1 + 40) = 671_744,
-      --  below the counter (800_000) and killer (900_000) scores. The default
-      --  (6) and the SPSA range (<= 18) are unaffected. NOTE: raising
-      --  History_Max towards its 1_000_000 maximum can still put a quiet move
-      --  above those scores (deliberate allowance: History_Max is not tuned).
-      S_Cont_History_Weight  => 40,
-      -- S_History_Max may exceed Cont_Value'Last (16_384): the continuation
-      -- history is then saturated at 16_384 by the second clamp in
-      -- Bump_Cont_History. Both values stay far inside a 32-bit Integer. The
-      -- max is deliberately NOT lowered to 16_384 because a params file that
-      -- requests a larger value is well-formed and its (already documented)
-      -- behaviour must not change; History_Max is not tuned by spsa.py.
-      S_History_Max          => 1_000_000,
-      S_Rfp_Depth            => 16,
-      S_Rfp_Step             => 1_000,
-      S_Qs_TT                => 1,
-      S_Tm_Div               => 200,
-      S_Tm_Hard_100          => 800,
-      S_Tm_Inc_100           => 300,
-      S_Bad_Capture          => 1,
-      S_Tt_Replace           => 1,
-      S_Tt_Pv_Bonus          => 64,
-      S_Tt_Age_Penalty       => 128,
-      S_Probcut              => 1,
-      S_Probcut_Depth        => 16,
-      S_Probcut_Margin       => 32_000,
-      S_Probcut_Red          => 16,
-      S_Probcut_Max          => 64,
-      S_Lmr_Hist             => 1_000_000,
-      S_Asp_Grow             => 1,
-      S_Syzygy_Root          => 1,
-      S_Syzygy_Root_Max_Pieces => 64,
-      S_Syzygy_Root_Min_Hm   => 100,
-      S_Contempt             => 100);
 
-   -- Named constants used by the rest of the search (the former hard-coded
-   -- constants, now renames of the parameter table entries).
+
+
+   -- Named constants used by the rest of the search: renames of the
+   -- parameter table entries.
    Delta_Margin        : Score_Type
      renames Search_Params (S_Delta_Margin);
    Max_Q_Depth         : Score_Type
@@ -313,14 +177,14 @@ package body BBChess.Search is
 
    type Search_Context is
       record
-         Killers          : Killer_Array := (others => (others => Empty_Move));
-         History          : History_Array := (others => (others => (others => 0)));
+         Killers          : Killer_Array := [others => [others => Empty_Move]];
+         History          : History_Array := [others => [others => [others => 0]]];
          Counter          : Counter_Array :=
-           (others => (others => (others => Empty_Move)));
-         Cont_History     : Cont_History_Array := (others => (others => 0));
-         Move_Path        : Move_Path_Array := (others => Empty_Move);
-         Search_Path      : Path_Array := (others => 0);
-         Game_Keys        : Game_Key_Array := (others => 0);
+           [others => [others => [others => Empty_Move]]];
+         Cont_History     : Cont_History_Array := [others => [others => 0]];
+         Move_Path        : Move_Path_Array := [others => Empty_Move];
+         Search_Path      : Path_Array := [others => 0];
+         Game_Keys        : Game_Key_Array := [others => 0];
          Game_Key_Count   : Natural := 0;
          Nodes_Count      : Node_Count_Type := 0;
          --  Nodes already added to the shared SMP counter by this context, so
@@ -352,7 +216,7 @@ package body BBChess.Search is
                                  Name   => Context_Access);
 
    -- Keys of the game so far, copied into each thread's context.
-   Init_Game_Keys  : Game_Key_Array := (others => 0);
+   Init_Game_Keys  : Game_Key_Array := [others => 0];
    Init_Game_Key_Count : Natural := 0;
 
    -- Set by the primary thread to stop the helpers promptly.
@@ -431,10 +295,7 @@ package body BBChess.Search is
          Count := Count + 1;
       end Add;
 
-      function Value return Natural is
-      begin
-         return Count;
-      end Value;
+      function Value return Natural is (Count);
    end TB_Hits;
 
    -- External stop request (UCI "stop"/"quit"). Kept separate from
@@ -469,10 +330,7 @@ package body BBChess.Search is
          Count := Count + N;
       end Add;
 
-      function Value return Node_Count_Type is
-      begin
-         return Count;
-      end Value;
+      function Value return Node_Count_Type is (Count);
    end SMP_Counter;
 
    procedure Set_Game_History (Keys  : in Game_Key_Array;
@@ -494,12 +352,12 @@ package body BBChess.Search is
                            Node_Cap : in Node_Count_Type := 0;
                            Shared_Report : in Boolean := False) is
    begin
-      Ctx.Killers := (others => (others => Empty_Move));
-      Ctx.History := (others => (others => (others => 0)));
-      Ctx.Counter := (others => (others => (others => Empty_Move)));
-      Ctx.Cont_History := (others => (others => 0));
-      Ctx.Move_Path := (others => Empty_Move);
-      Ctx.Search_Path := (others => 0);
+      Ctx.Killers := [others => [others => Empty_Move]];
+      Ctx.History := [others => [others => [others => 0]]];
+      Ctx.Counter := [others => [others => [others => Empty_Move]]];
+      Ctx.Cont_History := [others => [others => 0]];
+      Ctx.Move_Path := [others => Empty_Move];
+      Ctx.Search_Path := [others => 0];
       Ctx.Game_Key_Count := Init_Game_Key_Count;
       for I in 0 .. Init_Game_Key_Count - 1 loop
          Ctx.Game_Keys (I) := Init_Game_Keys (I);
@@ -636,7 +494,8 @@ package body BBChess.Search is
          return Pawn;
       end if;
       --  A non-capturing promotion has no victim; the quiescence MVV pass
-      --  nevertheless asks for one, and historically used a pawn.
+      --  nevertheless asks for one, so a pawn is returned as the stand-in
+      --  victim value.
       if Move.Flag = Promotion
         and then (Occupancy (Position) and Bit (Move.To)) = 0
       then
@@ -648,6 +507,25 @@ package body BBChess.Search is
       return Kind (Piece_On (Position, Move.To));
    end Captured_Kind;
    pragma Inline (Captured_Kind);
+
+   --  Ordering score bands, highest first. The gaps are deliberate: the
+   --  tunables have to fit between two bands without ever crossing one, so a
+   --  history peak (History_Max, at most 17_408) can never outrank the
+   --  counter-move score (800_000), which can never outrank a killer, which
+   --  can never outrank a capture. Naming the bands keeps that hierarchy
+   --  readable at the point of use instead of in a comment 400 lines above.
+   Score_Hash_Move    : constant Score_Type :=  100_000_000;
+   Score_Promotion    : constant Score_Type :=   50_000_000;
+   Score_Good_Capture : constant Score_Type :=    2_000_000;
+   Score_Bad_Capture  : constant Score_Type :=   -2_000_000;
+   Score_Killer_1     : constant Score_Type :=    1_000_000;
+   Score_Killer_2     : constant Score_Type :=      900_000;
+
+   --  MVV-LVA packing: the victim's index is shifted left by Mvv_Lva_Scale and
+   --  the attacker's index subtracted, so a capture scores by victim first and
+   --  by (cheaper) attacker second. The shift must exceed the largest piece
+   --  index, otherwise a higher attacker could outrank a better victim.
+   Mvv_Lva_Scale      : constant := 16;
 
    -- Move ordering score: hash move first, then captures (MVV-LVA), then
    -- promotions, then the killers, then the counter-move (the reply that
@@ -666,11 +544,11 @@ package body BBChess.Search is
                    Tactical   : in Boolean) return Score_Type is
    begin
       if Move = Hash_Move then
-         return 100_000_000;
+         return Score_Hash_Move;
       end if;
 
       if Move.Flag = Promotion then
-         return 50_000_000 + Ordering_Value (Kind (Move.Promotion));
+         return Score_Promotion + Ordering_Value (Kind (Move.Promotion));
       end if;
 
       if Tactical then
@@ -686,18 +564,18 @@ package body BBChess.Search is
               and then Attacker > Victim
               and then Static_Exchange_Value (Position, Move) < 0
             then
-               return -2_000_000 + Victim * 16 - Attacker;
+               return Score_Bad_Capture + Victim * Mvv_Lva_Scale - Attacker;
             end if;
-            return 2_000_000 + Victim * 16 - Attacker;
+            return Score_Good_Capture + Victim * Mvv_Lva_Scale - Attacker;
          end;
       end if;
 
       -- Quiet move.
       if Ply <= Max_Ply then
          if Move = Ctx.Killers (1, Ply) then
-            return 1_000_000;
+            return Score_Killer_1;
          elsif Move = Ctx.Killers (2, Ply) then
-            return 900_000;
+            return Score_Killer_2;
          end if;
          -- Counter-move: the move by the side to move that refuted the
          -- opponent's previous move (From-To) in this thread's earlier search.
@@ -728,9 +606,9 @@ package body BBChess.Search is
    -- lock and the line format (BBChess.Search.Report); these are the
    -- engine-facing entry points kept on this package's interface.
 
-   procedure Set_UCI_Mode (On : in Boolean) is
+   procedure Set_UCI_Mode (State : in Switch) is
    begin
-      Report.Set_Enabled (On);
+      Report.Set_Enabled (State);
    end Set_UCI_Mode;
 
    procedure Locked_Put_Line (S : in String) is
@@ -917,7 +795,7 @@ package body BBChess.Search is
    LMR_Max_Move  : constant := 64;
    type LMR_Array is array (1 .. LMR_Max_Depth, 1 .. LMR_Max_Move) of Natural;
 
-   LMR_Table : LMR_Array := (others => (others => 0));
+   LMR_Table : LMR_Array := [others => [others => 0]];
 
    procedure Rebuild_LMR is
       use Ada.Numerics.Elementary_Functions;
@@ -1112,220 +990,7 @@ package body BBChess.Search is
                               Soft_Alloc : in Duration;
                               Report     : in Boolean;
                               Collect    : in Boolean := False) return Thread_Result
-   is
-      Result      : Thread_Result;
-      Work        : Position_Type := Position;
-      Best        : Move_Type := Empty_Move;
-      Best_Score  : Score_Type := 0;
-      --  Last *fully completed* iteration's move and score. Best/Best_Score
-      --  are updated by Root_Search as the running ordering hint, but an
-      --  aspiration re-search that is interrupted after its narrow pass has
-      --  already overwritten Best with a move scored under an unverified
-      --  bound. Only a completed iteration is allowed to be reported, so the
-      --  result is snapshotted here at completion time.
-      Done_Best   : Move_Type := Empty_Move;
-      Done_Score  : Score_Type := 0;
-      Alpha       : Score_Type := -Infinity;
-      Beta        : Score_Type := Infinity;
-      Score       : Score_Type;
-      T0          : constant Time := Clock;
-      Completed   : Boolean := False;
-      Last_Depth  : Natural := 0;
-      Elapsed     : Duration;
-      Prev_Iter   : Duration := 0.0;
-      begin
-      Set_Derived_State (Work,
-                         Hash.Compute (Work),
-                         Material (Work),
-                         Halfmove (Work),
-                         Fullmove (Work));
-
-      --  Record the root position at ply 0 of the search path so that a line
-      --  returning to it is detected as a repetition (the game-history scan
-      --  alone counts the root's single occurrence as G = 1, never >= 2).
-      Ctx.Search_Path (0) := Hash_Key (Work);
-
-      --  A root that is already a draw (fifty-move rule, dead position, or a
-      --  threefold recorded in the game history) is not searched: the draw
-      --  value is the score and any legal move will do.
-      if Root_Is_Draw (Ctx, Work) then
-         Result.Best  := Quick_Move (Work);
-         Result.Score := Draw_Value (0);
-         Result.Depth := 0;
-         Result.Nodes := 0;
-         if Collect then
-            Root_Line_N := 1;
-            Root_Lines (1).Move  := Result.Best;
-            Root_Lines (1).Score := Result.Score;
-         end if;
-         if Report then
-            --  One "depth 0" line so a GUI sees the score instead of a bare
-            --  bestmove (the usual way engines report an immediate draw).
-            Report_Iteration (Work, 0, 0, Result.Score, 0.0, 0, Result.Best);
-         end if;
-         return Result;
-      end if;
-
-      --  Syzygy DTZ root (S_Syzygy_Root, default off): in the 50-move zone,
-      --  with few enough men and a DTZ win, play the move that minimises the
-      --  distance to zero instead of searching. Restricted to a WDL win (a
-      --  DTZ-optimal move in a draw/loss is documented as unnatural) and to
-      --  the primary reporting thread (the probe is not thread-safe, and all
-      --  workers search the same root). Falls through to the normal search on
-      --  any failure, so the behaviour is never degraded.
-      if Report
-        and then Search_Params (S_Syzygy_Root) /= 0
-        and then BBChess.Syzygy.Has_DTZ
-        and then Popcount (Occupancy (Work))
-          <= Search_Params (S_Syzygy_Root_Max_Pieces)
-        and then Halfmove (Work) >= Search_Params (S_Syzygy_Root_Min_Hm)
-      then
-         declare
-            Root_Move : Move_Type;
-            Root_Wdl  : Integer;
-            --  Fathom TB_WIN (see tbprobe.h); Probe_Root_Move returns the WDL
-            --  as a plain Integer, so compare against the literal.
-            Tb_Win    : constant Integer := 4;
-         begin
-            if BBChess.Syzygy.Probe_Root_Move (Work, Root_Move, Root_Wdl)
-              and then Root_Wdl = Tb_Win
-            then
-               Result.Best := Root_Move;
-               Result.Score := BBChess.Syzygy.TB_Win;
-               Result.Depth := 0;
-               Result.Nodes := 0;
-               return Result;
-            end if;
-         end;
-      end if;
-
-      begin
-         for D in 1 .. Max_Depth loop
-            Elapsed := To_Duration (Clock - Ctx.Start_Time);
-            --  Iteration-level (soft) stop: never start a new iteration
-            --  once the soft target is reached, nor when the previous
-            --  iteration would be repeated past it. The very first
-            --  iteration is always attempted: it is the only one that can
-            --  produce a move, and Hard_Alloc still cuts it short.
-            if Time_Alloc > 0.0
-              and then Elapsed >= Time_Alloc
-            then
-               exit;
-            end if;
-            if Soft_Alloc > 0.0
-              and then D > 1
-              and then (Elapsed >= Soft_Alloc
-                        or else Elapsed + Prev_Iter > Soft_Alloc)
-            then
-               exit;
-            end if;
-
-            --  Age the history heuristics between iterations: halve every
-            --  entry so the previous iteration's cutoffs keep a decreasing
-            --  influence and the ordering tracks the current tree instead of
-            --  saturating. Init_Context zeroes both tables at the start of
-            --  every search, so the first iteration would halve ~598k zeros:
-            --  skip it (0 / 2 = 0, so the result is identical).
-            if D > 1 then
-               for S in Color_Type loop
-                  for F in Square_Type loop
-                     for T in Square_Type loop
-                        Ctx.History (S, F, T) := Ctx.History (S, F, T) / 2;
-                     end loop;
-                  end loop;
-               end loop;
-               for K in 0 .. 767 loop
-                  for J in 0 .. 767 loop
-                     Ctx.Cont_History (K, J) := Ctx.Cont_History (K, J) / 2;
-                  end loop;
-               end loop;
-            end if;
-
-            if D = 1 then
-               Alpha := -Infinity;
-               Beta  := Infinity;
-               Best := Root_Search (Ctx, Work, D, Best, Alpha, Beta, Score,
-                                    Collect);
-            else
-               Alpha := Best_Score - Aspiration_Window;
-               Beta  := Best_Score + Aspiration_Window;
-               Best := Root_Search (Ctx, Work, D, Best, Alpha, Beta, Score,
-                                    Collect);
-               if Search_Params (S_Asp_Grow) /= 0 then
-                  --  Widen only the failing side, doubling the margin, and
-                  --  fall back to the full window once it gets large.
-                  declare
-                     Delta_W : Score_Type := Aspiration_Window;
-                  begin
-                     while Score <= Alpha or else Score >= Beta loop
-                        Delta_W := 2 * Delta_W;
-                        if Delta_W > 1_000 then
-                           Alpha := -Infinity;
-                           Beta  := Infinity;
-                        elsif Score <= Alpha then
-                           Alpha := Score_Type'Max (-Infinity, Score - Delta_W);
-                        else
-                           Beta := Score_Type'Min (Infinity, Score + Delta_W);
-                        end if;
-                        Best := Root_Search (Ctx, Work, D, Best,
-                                             Alpha, Beta, Score, Collect);
-                        exit when Alpha = -Infinity and then Beta = Infinity;
-                     end loop;
-                  end;
-               elsif Score <= Alpha or else Score >= Beta then
-                  Alpha := -Infinity;
-                  Beta  := Infinity;
-                  Best := Root_Search (Ctx, Work, D, Best, Alpha, Beta, Score,
-                                       Collect);
-               end if;
-            end if;
-            Best_Score := Score;
-            Completed := True;
-            Last_Depth := D;
-            --  Snapshot the completed iteration: a later (aspiration) iteration
-            --  that is interrupted must not leak its partial move/score into
-            --  the reported result.
-            Done_Best  := Best;
-            Done_Score := Best_Score;
-            --  Duration of the iteration just completed (used to estimate
-            --  whether the next one can still fit under the soft target).
-            Prev_Iter := To_Duration (Clock - Ctx.Start_Time) - Elapsed;
-
-            if Report then
-               --  Single-thread: report the exact counter. Lazy SMP: report
-               --  the shared total, never below this worker's own count (it
-               --  may already be ahead of the last poll flush).
-               Report_Iteration (Work, D, Ctx.Sel_Depth, Best_Score,
-                                 To_Duration (Clock - T0),
-                                 (if Ctx.Shared_Report
-                                  then Node_Count_Type'Max (SMP_Counter.Value,
-                                                            Ctx.Nodes_Count)
-                                  else Ctx.Nodes_Count),
-                                 Best);
-            end if;
-
-            exit when Abs (Best_Score) >= Mate_Score - 200
-              or else Abs (Best_Score) >= BBChess.Syzygy.TB_Win - 100
-              --  "go mate N": a mate within N moves is proven, stop here.
-              or else (Mate_Limit > 0
-                       and then Abs (Best_Score)
-                         >= Mate_Score - Score_Type (2 * Mate_Limit));
-         end loop;
-      exception
-         when Search_Interrupted =>
-            -- Current iteration cut short by the deadline: keep the move of
-            -- the last fully completed iteration (if any).
-            null;
-      end;
-
-      if Completed then
-         Result.Best := Done_Best;
-         Result.Score := Done_Score;
-         Result.Depth := Last_Depth;
-      end if;
-      Result.Nodes := Ctx.Nodes_Count;
-      return Result;
-   end Iterative_Search;
+     is separate;
 
    --------------------------------
    -- Node accounting (benchmark) --
@@ -1333,10 +998,7 @@ package body BBChess.Search is
 
    Accum_Nodes : Node_Count_Type := 0;
 
-   function Nodes_Searched return Node_Count_Type is
-   begin
-      return Accum_Nodes;
-   end Nodes_Searched;
+   function Nodes_Searched return Node_Count_Type is (Accum_Nodes);
 
    procedure Reset_Nodes is
    begin
@@ -1364,40 +1026,28 @@ package body BBChess.Search is
          Age_Penalty => Search_Params (S_Tt_Age_Penalty)));
   end Sync_TT_Replacement;
 
-  procedure Set_Search_Param (Name : in String; Value : in Integer) is
-      use Ada.Characters.Handling;
-      U : constant String := To_Upper (Name);
+   procedure Set_Search_Param (Name : in String; Value : in Integer) is
+      Id : Search_Param_Id;
    begin
-      for Id in Search_Param_Id loop
-         if U = Search_Param_Id'Image (Id) then
-            if Value < Search_Param_Min (Id) then
-               Search_Params (Id) := Search_Param_Min (Id);
-            elsif Value > Search_Param_Max (Id) then
-               Search_Params (Id) := Search_Param_Max (Id);
-            else
-               Search_Params (Id) := Value;
-            end if;
-            if Id in S_Tt_Replace | S_Tt_Pv_Bonus | S_Tt_Age_Penalty then
-               Sync_TT_Replacement;
-            end if;
-            return;
-         end if;
-      end loop;
+      if not Tuning.Lookup (Name, Id) then
+         return;                     -- unknown name: ignored, as before
+      end if;
+      Tuning.Apply (Id, Value);      -- clamps to Tuning.Search_Min .. Search_Max
+      if Id in S_Tt_Replace | S_Tt_Pv_Bonus | S_Tt_Age_Penalty then
+         Sync_TT_Replacement;
+      end if;
    end Set_Search_Param;
 
    procedure Set_Search_Real_Param (Name : in String; Value : in Float) is
-      use Ada.Characters.Handling;
-      U : constant String := To_Upper (Name);
+      Id : Search_Real_Param_Id;
    begin
-      for Id in Search_Real_Param_Id loop
-         if U = Search_Real_Param_Id'Image (Id) then
-            Search_Real_Params (Id) := Value;
-            -- The reduction table depends on the real constants, so rebuild
-            -- it immediately rather than at the next elaboration.
-            Rebuild_LMR;
-            return;
-         end if;
-      end loop;
+      if not Tuning.Lookup (Name, Id) then
+         return;
+      end if;
+      Tuning.Apply (Id, Value);
+      -- The reduction table depends on the real constants, so rebuild it
+      -- immediately rather than at the next elaboration.
+      Rebuild_LMR;
    end Set_Search_Real_Param;
 
    procedure Load_Search_Params_File is new BBChess.Tunable.Load_File
@@ -1448,7 +1098,7 @@ package body BBChess.Search is
          return Empty_Move;
       end if;
 
-      Hash.Set_Keys_Enabled (True);
+      Hash.Set_Keys_Enabled (On);
       TT.New_Search;
       Stop_Search := False;
       SMP_Counter.Reset;
@@ -1631,7 +1281,7 @@ package body BBChess.Search is
          return Empty_Move;
       end if;
 
-      Hash.Set_Keys_Enabled (True);
+      Hash.Set_Keys_Enabled (On);
       TT.New_Search;
 
       -- Clear the Lazy SMP stop flag once for every search: the previous
@@ -1719,8 +1369,13 @@ package body BBChess.Search is
          Best_Depth : Natural := 0;
          Best_Score : Score_Type := -Infinity;
       begin
+         --  Node accounting over every worker in one reduction; the loop
+         --  below keeps only the move selection.
+         Accum_Nodes :=
+           Accum_Nodes
+           + [for I in 1 .. Root_Num_Threads => Results (I).Nodes]'Reduce ("+", 0);
+
          for I in 1 .. Root_Num_Threads loop
-            Accum_Nodes := Accum_Nodes + Results (I).Nodes;
             if I > 1
               and then Results (I).Best /= Empty_Move
               and then (Results (I).Depth > Best_Depth

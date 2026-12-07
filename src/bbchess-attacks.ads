@@ -69,29 +69,29 @@ private
 
    type Rook_Attack_Table_Type is
      array (Square_Type, Natural range 0 .. Max_Rook_Index) of Bitboard;
-   Rook_Attack_Table : Rook_Attack_Table_Type := (others => (others => 0));
+   Rook_Attack_Table : Rook_Attack_Table_Type := [others => [others => 0]];
 
    type Bishop_Attack_Table_Type is
      array (Square_Type, Natural range 0 .. Max_Bishop_Index) of Bitboard;
-   Bishop_Attack_Table : Bishop_Attack_Table_Type := (others => (others => 0));
+   Bishop_Attack_Table : Bishop_Attack_Table_Type := [others => [others => 0]];
 
    -- Relevant-occupancy masks for the PEXT-based sliding lookup.
-   Rook_Mask   : array (Square_Type) of Bitboard := (others => 0);
-   Bishop_Mask : array (Square_Type) of Bitboard := (others => 0);
+   Rook_Mask   : array (Square_Type) of Bitboard := [others => 0];
+   Bishop_Mask : array (Square_Type) of Bitboard := [others => 0];
 
    -- Leaper tables (private: read through the accessors above).
-   Knight_Table : array (Square_Type) of Bitboard := (others => 0);
-   King_Table   : array (Square_Type) of Bitboard := (others => 0);
+   Knight_Table : array (Square_Type) of Bitboard := [others => 0];
+   King_Table   : array (Square_Type) of Bitboard := [others => 0];
    Pawn_Table   : array (Color_Type, Square_Type) of Bitboard :=
-     (others => (others => 0));
+     [others => [others => 0]];
 
    -- Square-to-square tables and full rays.
    Between_Table : array (Square_Type, Square_Type) of Bitboard :=
-     (others => (others => 0));
+     [others => [others => 0]];
    Line_Table    : array (Square_Type, Square_Type) of Bitboard :=
-     (others => (others => 0));
-   Rook_Ray_Table   : array (Square_Type) of Bitboard := (others => 0);
-   Bishop_Ray_Table : array (Square_Type) of Bitboard := (others => 0);
+     [others => [others => 0]];
+   Rook_Ray_Table   : array (Square_Type) of Bitboard := [others => 0];
+   Bishop_Ray_Table : array (Square_Type) of Bitboard := [others => 0];
 
    File_A_Table : Bitboard := 0;
    File_H_Table : Bitboard := 0;

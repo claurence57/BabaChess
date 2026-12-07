@@ -432,7 +432,7 @@ package body BBChess.Moves is
          Put_Piece (Pos, Make (Black, Pawn), Square_Type (48 + File));
       end loop;
 
-      Pos.Castle := (others => (others => True));
+      Pos.Castle := [others => [others => True]];
       Set_Derived_State (Pos,
                          Hash.Compute (Pos),
                          Compute_Material (Pos),

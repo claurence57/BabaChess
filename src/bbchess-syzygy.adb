@@ -75,9 +75,9 @@ package body BBChess.Syzygy is
    --  Syzygy50MoveRule, default True).
    Rule50_On : Boolean := True;
 
-   procedure Set_Fifty_Move_Rule (On : in Boolean) is
+   procedure Set_Fifty_Move_Rule (State : in Switch) is
    begin
-      Rule50_On := On;
+      Rule50_On := To_Boolean (State);
    end Set_Fifty_Move_Rule;
 
    function Fifty_Move_Rule return Boolean is (Rule50_On);
@@ -135,10 +135,7 @@ package body BBChess.Syzygy is
       return Integer (W);
    end Probe_WDL;
 
-   function Has_DTZ return Boolean is
-   begin
-      return Loaded and then C_Has_DTZ /= 0;
-   end Has_DTZ;
+   function Has_DTZ return Boolean is (Loaded and then C_Has_DTZ /= 0);
 
    --  Fathom's TB_RESULT packing (see src/fathom/tbprobe.h). Square indices
    --  use 8*rank + file, i.e. a1 = 0, exactly like BabaChess, so From/To map

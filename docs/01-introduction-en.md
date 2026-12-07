@@ -4,7 +4,7 @@ A chess engine is a program that picks a move from a position. This chapter
 explains what an engine is compared to a graphical interface, which components
 it is made of, how the two standard protocols connect it to the outside world,
 and how a command becomes a played move. BabaChess, a bitboard engine written in
-Ada 2012, is the concrete example throughout the guide.
+Ada 2022, is the concrete example throughout the guide.
 
 ## 1.1 Engine and graphical interface
 

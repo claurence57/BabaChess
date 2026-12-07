@@ -1,0 +1,6 @@
+# Seeds for the opening book: the positions the book is built from and checked
+# against. A book generated from games starts at the initial position, so that
+# is the only seed it needs -- the 65 mid-opening positions in
+# openings/openings.epd are match starting points, not book roots, and walking
+# them finds almost nothing (the book stops at Book_Max_Ply).
+rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1

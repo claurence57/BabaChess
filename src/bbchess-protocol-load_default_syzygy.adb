@@ -28,10 +28,10 @@ procedure Load_Default_Syzygy is
    end Has_Tablebase;
 
    Candidates : constant array (1 .. 4) of Unbounded_String :=
-     (1 => To_Unbounded_String ("syzygy"),
+     [1 => To_Unbounded_String ("syzygy"),
       2 => To_Unbounded_String (D & "/syzygy"),
       3 => To_Unbounded_String (Home & "/.babachess/syzygy"),
-      4 => To_Unbounded_String (D & "/../syzygy"));
+      4 => To_Unbounded_String (D & "/../syzygy")];
 begin
    --  An explicit setoption SyzygyPath (or --syzygy) wins: Fathom keeps
    --  the paths given at its last Init, so probing here would clobber it.

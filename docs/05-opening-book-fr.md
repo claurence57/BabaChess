@@ -136,10 +136,23 @@ format Polyglot `.bin` et se sonde **avant** la recherche, avec une limite de
 
 Trois voies ouvrent un livre : l'option `--book <fichier>`, des emplacements
 conventionnels chargés par défaut (dont `books/book.bin`), et les options UCI
-`OwnBook` (activé par défaut) et `BookFile`. Un livre embarqué de **0,58 MiB**
-est fourni : **38 191 entrées** générées depuis la base Lichess **CC0**, non
-versionné car reproductible. `scripts/make_book.py` le construit et
-`scripts/fetch_book.sh` récupère un livre CC0 prêt à l'emploi.
+`OwnBook` (activé par défaut) et `BookFile`. Le livre voyage **dans
+l'exécutable** : **22 688 entrées** produites par le moteur lui-même
+(`book/make_seeds.py` retient les coups à moins de 20 centièmes de son meilleur
+à la profondeur 9, sur huit demi-coups), compilées dans
+`BBChess.Embedded_Book` sous forme de table Ada. Rien à installer à côté du
+binaire, aucune donnée tierce, et `scripts/gen_embedded_book.py` régénère
+l'unité depuis un `.bin` (`--verify-unit`, exécuté en CI, prouve que la table
+versionnée correspond au condensat de son en-tête ; `--check` compare à un
+`.bin` que vous avez).
+
+La recherche du livre suit une seule règle : `OwnBook = false` désactive tout
+livre ; sinon un `BookFile` explicite (ou `--book`) l'emporte quand son fichier
+se charge ; si le fichier est absent, illisible ou malformé, le moteur se rabat
+sur le livre embarqué et le signale une fois par `info string`. Vous préférez la
+variété d'ouverture ? Les générateurs de `book/` construisent un livre à partir
+de parties humaines (Elite Database Lichess, CC0), et `scripts/fetch_book.sh` en
+récupère un prêt à l'emploi à donner à `BookFile`.
 
 Point notable : `--selftest` ne charge **pas** le livre ; la validation vérifie
 la **clé Zobrist Polyglot**, confrontée à des valeurs de référence externes.
