@@ -4416,4 +4416,12 @@ Notes de version : `release_notes-2.x/RELEASE_NOTES_2.0.0.md`. Tag annoté
 `v2.0.0` sur `f1fefeb`, qui déclenche le workflow de release : génération du
 livre depuis le binaire tagué (~80 min), quatre archives x86-64 (Linux et
 Windows, bmi2 et portable), contrôle ISA, `SHA256SUMS`, livre en asset séparé,
-puis **brouillon** — la publication reste une décision humaine.
+puis brouillon ; **publiée** après vérification.
+
+Vérifications faites sur les assets téléchargés, pas sur les builds locaux : les
+`SHA256SUMS` correspondent, les deux binaires Linux répondent `BabaChess 2.0.0`
+et passent 331/331, l'archive portable ne contient **aucune** instruction
+hors baseline dans le code du moteur (les 126 `vpxor`/`vpternlogd`/`shrx`/… du
+binaire statique appartiennent toutes à des clones IFUNC de la libc, choisis à
+l'exécution selon le CPU), et le binaire lancé depuis un répertoire neutre joue
+`b1c3` — le livre est bien dans l'exécutable.
