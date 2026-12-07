@@ -4418,6 +4418,17 @@ livre depuis le binaire tagué (~80 min), quatre archives x86-64 (Linux et
 Windows, bmi2 et portable), contrôle ISA, `SHA256SUMS`, livre en asset séparé,
 puis brouillon ; **publiée** après vérification.
 
+`main` a ensuite été avancée sur la 2.x par un merge `--no-ff` (`3a2f304`) :
+elle portait trois commits 1.x que la 2.x n'avait jamais absorbés (rotation des
+runners et `'Valid`, base portable, release 1.6.1), les conflits — `ci.yml`,
+`release.yml`, `Makefile`, `babachess.gpr`, `movegen.ads`, `text.ads`, les deux
+docs de build — ont tous été tranchés par la version 2.x, qui est le travail
+postérieur (contrat `Squares_Valid` unifié, `Baseline_Switch`, job ARM64, jobs
+livre). L'arbre fusionné est **identique à celui de `babachess-2.x`** ; le
+`RELEASE_NOTES_1.6.1.md` de la racine disparaît, la 2.x l'ayant déplacé dans
+`release_notes-1.x/`. `main` et `babachess-2.x` pointent désormais sur le même
+contenu, la première étant la ligne publiée.
+
 Vérifications faites sur les assets téléchargés, pas sur les builds locaux : les
 `SHA256SUMS` correspondent, les deux binaires Linux répondent `BabaChess 2.0.0`
 et passent 331/331, l'archive portable ne contient **aucune** instruction

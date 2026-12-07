@@ -166,8 +166,8 @@ every push; it publishes nothing.
 
 | Branch | Role |
 |---|---|
-| `main` | frozen 1.x line: the x86-64 reference, bug fixes only (repository default branch) |
-| `babachess-2.x` | active development, includes ARM64 support (this port); released as **2.0.0** (tag `v2.0.0`), which `main` can be fast-forwarded to |
+| `main` | released line (repository default branch): the 2.x work since **2.0.0**, tag `v2.0.0` |
+| `babachess-2.x` | development branch for 2.x, merged into `main` at each release |
 
 The 1.x line stays the strength reference; any measured behaviour change
 (search, evaluation) is developed on `babachess-2.x`, goes through the usual

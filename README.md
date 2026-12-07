@@ -77,10 +77,10 @@ release binary). From x86-64, `gprbuild --config=<cross>.cgpr -P babachess.gpr
 `docs/10-build-arm64-en.md` (French: `10-build-arm64-fr.md`) for the toolchain
 packages, the `gprconfig` step and the qemu validation.
 
-**Branches.** `main` is the frozen 1.x line: the x86-64 reference (bug fixes
-only). `babachess-2.x` is the active development branch, carries the ARM64
-support and is released as **2.0.0** (tag `v2.0.0`); `main` can be
-fast-forwarded to that tag when the 1.x line is retired.
+**Branches.** `main` is the released line — since 2.0.0 it is the 2.x work
+(Ada 2022, embedded book, ARM64 support), and the tag `v2.0.0` sits on it.
+`babachess-2.x` stays the development branch, merged into `main` at each
+release. The 1.x line is retired; its last tag is `v1.6.1`.
 
 See `src/doc/build-and-cpu-en.md` for the exact compiler switches and the CPU
 optimization history.

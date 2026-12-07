@@ -85,10 +85,10 @@ babachess.gpr -XMode=release -XBABA_TARGET=aarch64` produit un binaire aarch64 ;
 voir `docs/10-build-arm64-fr.md` (anglais : `10-build-arm64-en.md`) pour les
 paquets de la chaîne, l'étape `gprconfig` et la validation sous qemu.
 
-**Branches.** `main` est la ligne 1.x figée : la référence x86-64 (correctifs
-uniquement). `babachess-2.x` est la branche de développement active, porte le
-support ARM64 et constitue la version **2.0.0** (tag `v2.0.0`) ; `main` pourra
-être avancée sur ce tag quand la ligne 1.x sera retirée.
+**Branches.** `main` est la ligne publiée — depuis la 2.0.0 c'est le travail
+2.x (Ada 2022, livre embarqué, support ARM64), et le tag `v2.0.0` y pointe.
+`babachess-2.x` reste la branche de développement, fusionnée dans `main` à
+chaque version. La ligne 1.x est retirée ; son dernier tag est `v1.6.1`.
 
 Voir `src/doc/build-and-cpu-fr.md` pour les commutateurs de compilation exacts et
 l'historique d'optimisation CPU.
