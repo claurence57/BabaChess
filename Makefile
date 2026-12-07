@@ -116,7 +116,7 @@ define do_build
 	$(GPRBUILD) -P $(GPR) -XMode=$(1) $(2)
 endef
 
-.PHONY: all release checked portable debug test bench book book-check book-report info clean help
+.PHONY: all release checked portable debug test bench book book-engine book-check book-report info clean help
 
 all: release
 
@@ -156,6 +156,18 @@ BOOK   ?= books/book.bin
 book:
 	$(PYTHON) book/make_book.py $(BOOK_ARGS) --out $(BOOK)
 
+# The book that ships: built by the engine itself, from its own evaluation.
+# The parameters are the ones calibrated in book/README.md -- a wider window or
+# more plies multiplies the number of positions to search (branching is
+# exponential in the window), so this is a deliberate, measured default.
+# A release takes ~80 min of engine time; see book/README.md.
+ENGINE_BOOK_ARGS ?= --depth 9 --margin 20 --multipv 6 --until-ply 8 \
+                    --search-timeout 20
+
+book-engine: release
+	$(PYTHON) book/make_seeds.py --engine $(EXE) --out $(BOOK) \
+	  --seeds book/seeds.epd $(ENGINE_BOOK_ARGS)
+
 book-check:
 	$(PYTHON) book/check_book.py $(BOOK) --seeds book/seeds.epd $(BOOK_CHECK_ARGS)
 
@@ -193,7 +205,8 @@ help:
 	@echo "  make test         release + --selftest"
 	@echo "  make check        release + --selftest + docs and style gates"
 	@echo "  make bench        release + --bench [DEPTH=n]"
-	@echo "  make book         generate books/book.bin (BOOK_ARGS=--from-pgn FILE)"
+	@echo "  make book         generate books/book.bin from human games (BOOK_ARGS=--from-pgn FILE)"
+	@echo "  make book-engine  generate books/book.bin from the engine's own evaluation"
 	@echo "  make book-check   validate the book (structure + legality)"
 	@echo "  make book-report  depth, branching and diversity report"
 	@echo "  make info         show the detected CPU / chosen switches"

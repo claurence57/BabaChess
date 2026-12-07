@@ -33,32 +33,43 @@ permissions:
   contents: write
 
 jobs:
+  # The shipped book is built by the tagged engine itself: every move in it is
+  # one BabaChess chose, at a fixed depth and inside a fixed centipawn window.
+  # That makes the artifact reproducible from the tag alone -- no third-party
+  # data, no licence question -- at the price of ~80 minutes of engine time,
+  # which is why this job has its own timeout.
   book:
-    name: Opening book
+    name: Opening book (engine policy)
     runs-on: ubuntu-24.04
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           # A manual run with release_tag builds the tagged sources, not main.
           ref: ${{ github.event.inputs.release_tag || github.ref }}
+      - name: Install GNAT toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gnat gprbuild
+          gnat --version | head -1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
       # python-chess is pinned so the regeneration matches the local build.
       - run: pip install chess==1.11.2
-      # Regenerate the book from the pinned Lichess month (CC0). The source
-      # SHA256 is verified, so the artifact is reproducible (the .bin is not
-      # committed; it is rebuilt here and shipped inside the archives).
-      - name: Regenerate the bundled book
+      # The same parameters `make book-engine` uses (depth 9, margin 20,
+      # eight plies): calibrated in book/README.md, where the branching
+      # measurement shows why a wider window is not affordable.
+      - name: Build the engine and generate the book
         run: |
-          python3 scripts/make_book.py --month 2016-01 \
-            --sha256 faad7775d5da5c579eb7e5243bedd9a2c8c377362a7465988cd036238a3258d1 \
-            --out books/book.bin
-          python3 scripts/make_book.py --validate books/book.bin
+          gprbuild -P babachess.gpr -XMode=release
+          python3 book/make_seeds.py --engine bin/babachess --out books/book.bin \
+            --seeds book/seeds.epd --depth 9 --margin 20 --multipv 6 \
+            --until-ply 8 --search-timeout 20
 
-      # Independent check with the book sub-project's validator: structure
-      # (sorted keys, field widths, duplicates) and a bounded legality walk.
-      # The generator's own --validate is not the only opinion on the file.
+      # The generator already checked the structure of what it wrote; this is
+      # an independent reading of the file on disk (sorted keys, field widths,
+      # duplicates) plus a bounded walk that replays the moves.
       - name: Check the book with book/check_book.py
         run: |
           python3 book/check_book.py books/book.bin --structure-only

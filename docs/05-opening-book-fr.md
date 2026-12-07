@@ -136,10 +136,14 @@ format Polyglot `.bin` et se sonde **avant** la recherche, avec une limite de
 
 Trois voies ouvrent un livre : l'option `--book <fichier>`, des emplacements
 conventionnels chargés par défaut (dont `books/book.bin`), et les options UCI
-`OwnBook` (activé par défaut) et `BookFile`. Un livre embarqué de **0,58 MiB**
-est fourni : **38 191 entrées** générées depuis la base Lichess **CC0**, non
-versionné car reproductible. `scripts/make_book.py` le construit et
-`scripts/fetch_book.sh` récupère un livre CC0 prêt à l'emploi.
+`OwnBook` (activé par défaut) et `BookFile`. Un livre embarqué de **346 Kio**
+est fourni : **22 688 entrées** produites par le moteur lui-même
+(`book/make_seeds.py` retient les coups à moins de 20 centièmes de son meilleur
+à la profondeur 9, sur huit demi-coups), donc sans donnée tierce et
+reproductible depuis le binaire tagué. Il n'est pas versionné : c'est un
+artefact. Vous préférez la variété d'ouverture ? Les générateurs de `book/`
+construisent un livre à partir de parties humaines (Elite Database Lichess,
+CC0) et `scripts/fetch_book.sh` en récupère un prêt à l'emploi.
 
 Point notable : `--selftest` ne charge **pas** le livre ; la validation vérifie
 la **clé Zobrist Polyglot**, confrontée à des valeurs de référence externes.

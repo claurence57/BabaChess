@@ -29,6 +29,12 @@
   l'extension pré-norme `Text_Buffers` casserait la compilation sur GNAT 14.
   Preuves : benches identiques au nœud près, perft 30/30, trace de surface UCI
   byte-identique.
+- **Le livre livré est produit par le moteur.** Les archives embarquent un
+  livre généré par BabaChess lui-même (`make book-engine`, `book/make_seeds.py` :
+  coups à moins de 20 centièmes du meilleur à la profondeur 9, huit demi-coups,
+  22 688 entrées, 346 Kio) au lieu d'un livre dérivé de parties Lichess. Aucune
+  donnée tierce, reproductible depuis le tag ; le livre humain reste
+  disponible en local. Coût : ~80 min de moteur par release.
 - **Paramètres de tuning dans un seul package.** Les 89 scalaires réglables
   passent dans `BBChess.Tuning` (énumérations, défauts, bornes, valeurs) ; la
   recherche et l'évaluation en gardent un `renames`, donc aucun accès du chemin
