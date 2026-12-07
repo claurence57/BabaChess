@@ -8,6 +8,33 @@
 > `bin_bb/adachess_bb`). In BabaChess the sources now live in `src/` and the
 > engine builds as `babachess.gpr` → `bin/babachess`; see `NOTICE.md`.
 
+## 2.0.1 — 2026-12-07
+
+Correctif de la 2.0.0 : le livre compilé **tirait toujours le même coup**.
+Cent processus neufs sur la position initiale, dont les cinq entrées pèsent
+21/14/14/14/12, jouaient cent fois `d2d4` — toutes les parties s'ouvraient donc
+à l'identique, ce qu'un livre pondéré existe précisément pour éviter.
+
+La cause tenait à une ligne. Ouvrir un livre **fichier** réensemence le
+générateur par `Random_Weight.Reset (Gen)`, qui chez GNAT prend sa graine sur
+l'horloge (`s-rannum.adb`, `Random_Seed.Get_Seed`) ; le passage au livre
+embarqué ne le faisait pas, et le générateur restait dans son état d'élaboration.
+La copie de `books/book.bin` masquait le défaut : le binaire la trouvait par
+`<dir>/../books/book.bin` et la variété venait d'elle.
+
+Mesuré sur le binaire copié seul, sans aucun des six chemins sondés, cent
+lancements : cinq coups distincts, aucun hors livre, **khi² = 1,51 pour 4 degrés
+de liberté** (p ≈ 0,83), et aucune ligne `info depth`. Un auto-test interdit le
+retour du défaut : vingt tirages doivent contenir au moins deux coups distincts.
+
+Compteurs : **332** (release, portable) et **345** (debug, checked). Arbre de
+recherche inchangé : 467 051 / 1 809 934 / 4 767 382 nœuds. Aucun gain de force
+n'est revendiqué.
+
+Le workflow de release refuse désormais un tag absent de `main` et un binaire qui
+n'annonce pas la version du tag ; le repli silencieux sur `1.6.0` dans
+l'empaquetage devient une erreur.
+
 ## 2.0.0 — 2026-12-07
 
 La 2.0 réunit trois chantiers : la migration vers **Ada 2022**, le **livre

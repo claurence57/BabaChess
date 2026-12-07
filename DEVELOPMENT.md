@@ -4436,3 +4436,60 @@ hors baseline dans le code du moteur (les 126 `vpxor`/`vpternlogd`/`shrx`/… du
 binaire statique appartiennent toutes à des clones IFUNC de la libc, choisis à
 l'exécution selon le CPU), et le binaire lancé depuis un répertoire neutre joue
 `b1c3` — le livre est bien dans l'exécutable.
+
+### Politique de branches, et ce qui l'applique
+
+**On développe sur `babachess-2.x`, on fige sur `main`.** `main` est la branche
+par défaut et ne porte que des états publiés ; la branche de développement
+avance, et à chaque version on la fusionne dans `main` puis on tague `main`.
+
+Trois règles, chacune tenue par un mécanisme et non par la mémoire :
+
+1. **Le tag marque `main`.** Le job `book` du workflow de release refuse un tag
+   dont le commit n'est pas atteignable depuis `main` (`git merge-base
+   --is-ancestor`, clone complet) : tager une branche de développement échoue
+   tout de suite, avec la commande à faire à la place.
+2. **Un numéro de version désigne un seul commit.** Après une release, la
+   branche de développement passe à la version suivante suffixée `-dev`
+   (`2.1.0-dev` aujourd'hui, `main` restant en `2.0.0`). Au moment de la
+   release, on remet la version exacte **avant** de fusionner, sinon le binaire
+   annoncerait `-dev` : un contrôle du job `linux` compare la sortie de
+   `--version` au nom du tag et échoue sur un écart.
+3. **Les branches sont protégées.** `main` exige une pull request et les deux
+   vérifications de la CI ; `babachess-2.x` exige les mêmes vérifications
+   (push direct permis, c'est la ligne de développement). Ni force-push ni
+   suppression sur l'une comme sur l'autre.
+
+Le workflow de release n'aurait pas attrapé ces deux premiers cas auparavant :
+un tag posé sur `babachess-2.x` publiait un état que `main` ne portait pas, et
+`v2.0.0` a bien pointé sur `f1fefeb` alors que `main` était neuf commits plus
+loin — d'où l'affirmation « le tag est sur main » fausse dès la publication.
+
+## 127. Le livre embarqué jouait toujours le même coup
+
+Le 2.0.0 livrait un livre compilé qui **tirait toujours le même coup** : cent
+processus neufs, position initiale, et cent fois `d2d4`, alors que le livre pèse
+cinq coups (28 %, 19 %, 19 %, 19 %, 16 %).
+
+La cause est dans `Use_Embedded_Book` : `Open_Book` (chemin fichier) termine par
+`Random_Weight.Reset (Gen)`, et chez GNAT ce `Reset` sans initiateur se réensemence
+sur **l'horloge** (`s-rannum.adb`, `Random_Seed.Get_Seed`). Le chemin embarqué
+n'avait pas cette ligne : le générateur restait dans son état d'élaboration, fixe,
+donc le premier tirage de chaque processus était le même. Un livre « pondéré » qui
+ne tire qu'une fois n'est plus un livre, c'est un coup d'ouverture gravé.
+
+Le fichier `books/book.bin` masquait le défaut : le binaire le trouvait par
+`<dir>/../books/book.bin` et le tirage varié venait de lui. La preuve a demandé un
+binaire **copié seul** dans un répertoire sans aucun des six chemins sondés par
+`Load_Default_Book`.
+
+Correctif : un `Reset (Gen)` dans `Use_Embedded_Book`, identique à celui du chemin
+fichier. Vérifié sur le binaire isolé, 100 processus : cinq coups distincts,
+0 % hors livre, **khi² = 1,51 pour 4 degrés de liberté** (p ≈ 0,83) contre les
+poids du livre, et aucune ligne `info depth` — donc aucune recherche.
+
+Garde ajoutée aux auto-tests : vingt tirages depuis la position initiale doivent
+produire **au moins deux coups distincts**. Un générateur non réensemencé échoue
+ce contrôle. Correctif livré en **2.0.1** — les binaires 2.0.0 déjà publiés
+gardent le défaut, d'où la version corrective plutôt qu'une 2.1.0. Compteurs : 332/332 et 345/345 ; arbre de recherche inchangé
+(467 051 nœuds à la profondeur 9).

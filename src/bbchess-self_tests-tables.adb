@@ -156,12 +156,25 @@ package body BBChess.Self_Tests.Tables is
 
       --  The draw is weighted-random, so repeat it: every answer must stay a
       --  legal move of the position (a corrupted table would eventually
-      --  return one that is not).
-      for Try in 1 .. 20 loop
-         Draws_Legal := Draws_Legal
-           and then Probe (Pos, Move) and then Is_Legal (Pos, Move);
-      end loop;
-      Assert (Draws_Legal, "twenty draws from the embedded book are legal");
+      --  return one that is not). The same repeat catches a generator left at
+      --  its elaboration state: the draw would then be the same every time and
+      --  the engine would play one fixed opening move in every game.
+      declare
+         First_Move : Move_Type := Empty_Move;
+         Varied     : Boolean := False;
+      begin
+         for Try in 1 .. 20 loop
+            Draws_Legal := Draws_Legal
+              and then Probe (Pos, Move) and then Is_Legal (Pos, Move);
+            if First_Move = Empty_Move then
+               First_Move := Move;
+            elsif Move /= First_Move then
+               Varied := True;
+            end if;
+         end loop;
+         Assert (Draws_Legal, "twenty draws from the embedded book are legal");
+         Assert (Varied, "the embedded book draws more than one move");
+      end;
 
       Close_Book;
       Assert (not Book_Loaded, "closing releases the embedded book too");
