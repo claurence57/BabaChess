@@ -1,5 +1,7 @@
-# Changelog — AdaChess-BB
+# Changelog — BabaChess
 
+> Titled *Changelog — AdaChess-BB* before the fork was named.
+>
 > **BabaChess is a fork of [AdaChess](https://github.com/adachess/AdaChess).**
 > The entries below are the **historical** changelog inherited from AdaChess, and
 > keep the pre-fork names they were written with (`src_bb/`, `adachess_bb.gpr`,
