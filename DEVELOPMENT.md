@@ -4384,3 +4384,36 @@ Preuves : `--dump-params` **identique au binaire précédent sur ses 319 lignes*
 (noms, valeurs, ordre), `--eval-fens` identique, `--bench` **467 051 / 1 809 934
 / 4 767 382** identiques, self-tests 326/326 et 339/339, `debug -gnatwe` muet
 sur `obj/` nettoyé.
+
+## 126. Release 2.0.0
+
+La 2.0 est la première version coupée depuis `babachess-2.x`. Elle réunit trois
+chantiers et change le mode de livraison du livre.
+
+- **Livre compilé.** `BBChess.Embedded_Book` porte les 22 688 entrées du livre
+  moteur comme une table Ada (363 008 octets, sha256 `8a7a458c…`), régénérable
+  par `scripts/gen_embedded_book.py`. Le build ne dépend donc plus d'un `.bin`,
+  et l'archive n'en contient plus qu'une copie de commodité. Coût mesuré :
+  1 464 011 octets de source Ada, ~15 s de compilation, +525 Ko sur le binaire
+  release x86-64 (1 156 816 → 1 682 840).
+- **Chaînage `OwnBook` / `BookFile` / embarqué**, dans cet ordre. Vérifié par
+  trois sessions UCI réelles : `OwnBook=false` fait chercher le moteur ; un
+  `BookFile` qui se charge l'emporte (`e2e3` au lieu du `d2d4` embarqué) ; un
+  `BookFile` introuvable imprime `info string book not found` puis répond
+  `b1c3` depuis le livre embarqué. Et le binaire lancé depuis un répertoire sans
+  `books/` joue `e2e4` : le livre est bien dans l'exécutable.
+- **Ada 2022** (voir §122-§124) : les quatre modes en `-gnat2022`, 179 agrégats
+  en `[...]`, nouveautés appliquées là où elles gagnent.
+- **Compteurs** : 331/331 en release et portable, 344/344 avec assertions — les
+  cinq contrôles du livre embarqué (table triée, activation, réponse légale au
+  départ, vingt tirages légaux, libération à la fermeture).
+
+Neutralité : `--bench` **467 051 / 1 809 934 / 4 767 382** identiques à 1.6.1,
+`--eval-fens` byte-identique, paramètres inchangés. Aucun gain Elo n'est
+revendiqué : c'est une version de portabilité et de conditionnement.
+
+Notes de version : `release_notes-2.x/RELEASE_NOTES_2.0.0.md`. Tag annoté
+`v2.0.0` sur `f1fefeb`, qui déclenche le workflow de release : génération du
+livre depuis le binaire tagué (~80 min), quatre archives x86-64 (Linux et
+Windows, bmi2 et portable), contrôle ISA, `SHA256SUMS`, livre en asset séparé,
+puis **brouillon** — la publication reste une décision humaine.

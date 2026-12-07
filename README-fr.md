@@ -119,8 +119,11 @@ x86-64, PEXT logiciel, ~25 % plus lent). Choisir **une** :
 
 Vérifiez l'intégrité par rapport au fichier `SHA256SUMS` publié. Chaque archive
 contient le binaire, `LICENSE`, `NOTICE.md`, `src/fathom/LICENSE`, `README.md`,
-`README-fr.md`, `release_notes-<major>.x/RELEASE_NOTES_<version>.md` et le livre
-intégré à `books/book.bin`.
+`README-fr.md`, `RELEASE_NOTES_<version>.md` à la racine, et une copie du livre
+d'ouverture à `books/book.bin`. Le livre est aussi publié seul sous le nom
+`babachess-<version>-book.bin`, pour mettre à jour l'ouverture sans remplacer le
+moteur — étant entendu que depuis la 2.0 le livre dont il a besoin est déjà
+compilé dans le binaire.
 
 > **Remarque.** Les étiquettes historiques `bb-1.0` / `bb-2.0` appartiennent à
 > AdaChess-BB **avant** le fork et ne font pas partie de la numérotation de
