@@ -4490,5 +4490,6 @@ poids du livre, et aucune ligne `info depth` — donc aucune recherche.
 
 Garde ajoutée aux auto-tests : vingt tirages depuis la position initiale doivent
 produire **au moins deux coups distincts**. Un générateur non réensemencé échoue
-ce contrôle. Compteurs : 332/332 et 345/345 ; arbre de recherche inchangé
+ce contrôle. Correctif livré en **2.0.1** — les binaires 2.0.0 déjà publiés
+gardent le défaut, d'où la version corrective plutôt qu'une 2.1.0. Compteurs : 332/332 et 345/345 ; arbre de recherche inchangé
 (467 051 nœuds à la profondeur 9).
