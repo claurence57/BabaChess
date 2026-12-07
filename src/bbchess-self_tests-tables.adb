@@ -38,6 +38,8 @@ use BBChess.See;
 with BBChess.Search;
 use BBChess.Search;
 
+with BBChess.Embedded_Book;
+
 with BBChess.Syzygy;
 use BBChess.Syzygy;
 
@@ -123,6 +125,47 @@ package body BBChess.Self_Tests.Tables is
          Ada.Text_IO.Put_Line ("SEE tests OK");
       end;
    end Test_See;
+
+   procedure Test_Embedded_Book is
+      --  The book compiled into the executable is the one the engine uses when
+      --  no file is found, so it is checked like a shipped asset. Four counted
+      --  checks, each folding a whole property: twenty-two thousand entries
+      --  are walked, but the tally stays a number a human can read.
+      use BBChess.Embedded_Book;
+      Pos        : Position_Type;
+      Move       : Move_Type;
+      Prev       : Bitboard := 0;
+      Sorted     : Boolean := Entries'Length > 0;
+      Draws_Legal : Boolean := True;
+   begin
+      for I in Entries'Range loop
+         Sorted := Sorted and then Entries (I).Key >= Prev;
+         Prev := Entries (I).Key;
+      end loop;
+      Assert (Sorted, "the embedded book is non-empty and sorted by key");
+      --  Sorted matters: Probe binary-searches it.
+
+      Use_Embedded_Book;
+      Assert (Book_Loaded and then Using_Embedded_Book,
+              "the embedded book becomes the active one");
+
+      Pos := Start_Position;
+      Assert (Probe (Pos, Move) and then Move /= Empty_Move
+              and then Is_Legal (Pos, Move),
+              "the embedded book answers the initial position with a legal move");
+
+      --  The draw is weighted-random, so repeat it: every answer must stay a
+      --  legal move of the position (a corrupted table would eventually
+      --  return one that is not).
+      for Try in 1 .. 20 loop
+         Draws_Legal := Draws_Legal
+           and then Probe (Pos, Move) and then Is_Legal (Pos, Move);
+      end loop;
+      Assert (Draws_Legal, "twenty draws from the embedded book are legal");
+
+      Close_Book;
+      Assert (not Book_Loaded, "closing releases the embedded book too");
+   end Test_Embedded_Book;
 
    procedure Test_Polyglot is
    begin
@@ -399,6 +442,7 @@ package body BBChess.Self_Tests.Tables is
    begin
       Test_See;
       Test_Polyglot;
+      Test_Embedded_Book;
       Test_TT_Data;
       Test_TT_Round_Trip;
       Test_Syzygy_Root;

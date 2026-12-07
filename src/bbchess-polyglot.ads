@@ -11,7 +11,18 @@ use BBChess.Board;
 with BBChess.Moves;
 use BBChess.Moves;
 
+with BBChess.Embedded_Book;
+
 package BBChess.Polyglot is
+
+   --  Storage of one entry. The type (and the array type) comes from
+   --  BBChess.Embedded_Book, which holds the book compiled into the
+   --  executable: the file loader and the embedded table then share one
+   --  storage shape, one probe implementation and one set of checks. The
+   --  dependency runs one way only (this unit depends on Embedded_Book), so
+   --  there is no cycle.
+   subtype Book_Entry is BBChess.Embedded_Book.Book_Entry;
+   subtype Book_Array is BBChess.Embedded_Book.Book_Entry_Array;
 
    function Polyglot_Key (Position : in Position_Type) return Bitboard;
    -- Polyglot Zobrist hash of Position, compatible with .bin book entries.
@@ -45,7 +56,17 @@ package BBChess.Polyglot is
    -- caller to report (keeps this package free of any I/O).
 
    procedure Close_Book;
-   -- Release the in-memory book.
+   -- Release the in-memory book and stop using the embedded one: afterwards no
+   -- book is active at all.
+
+   procedure Use_Embedded_Book;
+   -- Discard any file book and probe the book compiled into the executable.
+   -- This is the fallback when no usable file is found, so the engine always
+   -- has an opening book without depending on a file next to the binary.
+
+   function Using_Embedded_Book return Boolean;
+   -- True when the embedded book is the active one (false when a file is, or
+   -- when no book is loaded at all).
 
    function Book_Loaded return Boolean;
    -- True when a book is currently loaded.

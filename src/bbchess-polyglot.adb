@@ -371,27 +371,34 @@ package body BBChess.Polyglot is
    -- Book storage --
    ------------------
 
-   type Book_Entry is record
-      Key    : Bitboard := 0;
-      Move   : Natural := 0;
-      Weight : Natural := 0;
-   end record;
-   type Book_Array is array (Natural range <>) of Book_Entry;
+   --  Book_Entry / Book_Array are aliases of the embedded unit's types (see
+   --  the spec): one storage shape for the file book and the compiled one.
    type Book_Access is access Book_Array;
    procedure Free is new Ada.Unchecked_Deallocation (Book_Array, Book_Access);
    Book : Book_Access := null;
+   Embedded_Active : Boolean := False;
 
    package Random_Weight is new Ada.Numerics.Discrete_Random (Natural);
    Gen : Random_Weight.Generator;
 
-   function Book_Loaded return Boolean is (Book /= null);
+   function Book_Loaded return Boolean is
+     (Book /= null or else Embedded_Active);
+
+   function Using_Embedded_Book return Boolean is (Embedded_Active);
 
    procedure Close_Book is
    begin
       if Book /= null then
          Free (Book);
       end if;
+      Embedded_Active := False;
    end Close_Book;
+
+   procedure Use_Embedded_Book is
+   begin
+      Close_Book;
+      Embedded_Active := True;
+   end Use_Embedded_Book;
 
    Entry_Size : constant := 16;
 
@@ -512,6 +519,7 @@ package body BBChess.Polyglot is
       end;
 
       Random_Weight.Reset (Gen);
+      Embedded_Active := False;
       return Loaded;
    end Open_Book;
 
@@ -580,48 +588,50 @@ package body BBChess.Polyglot is
       return False;
    end Decode;
 
-   -----------
-   -- Probe --
-   -----------
+   ------------
+   -- Choose --
+   ------------
 
-   function Probe (Position : in Position_Type; Move : out Move_Type)
-     return Boolean
+   --  One implementation for both books: the file book and the embedded table
+   --  are the same array type, so the search and the weighted draw are written
+   --  once and cannot drift apart. Indexing goes through Data'First because an
+   --  array aggregate's lower bound follows its index subtype.
+   function Choose (Data : in Book_Array; Position : in Position_Type;
+                    Move : out Move_Type) return Boolean
    is
-      K           : constant Bitboard := Polyglot_Key (Position);
-      Lo, Hi, Mid : Natural;
-      First, Last : Natural;
-      Sum, Pick   : Natural;
+      K             : constant Bitboard := Polyglot_Key (Position);
+      Lo, Hi, Mid   : Natural;
+      First, Last   : Natural;   --  offsets from Data'First
+      Sum, Pick     : Natural;
+      Length        : constant Natural := Data'Length;
    begin
       Move := Empty_Move;
-      if Book = null then
-         return False;
-      end if;
 
       -- Lower bound of K in the key-sorted table.
       Lo := 0;
-      Hi := Book'Length;
+      Hi := Length;
       while Lo < Hi loop
          Mid := Lo + (Hi - Lo) / 2;
-         if Book (Mid).Key < K then
+         if Data (Data'First + Mid).Key < K then
             Lo := Mid + 1;
          else
             Hi := Mid;
          end if;
       end loop;
-      if Lo >= Book'Length or else Book (Lo).Key /= K then
+      if Lo >= Length or else Data (Data'First + Lo).Key /= K then
          return False;
       end if;
 
       First := Lo;
       Last := Lo;
-      while Last < Book'Length and then Book (Last).Key = K loop
+      while Last < Length and then Data (Data'First + Last).Key = K loop
          Last := Last + 1;
       end loop;
 
       -- Weighted random choice among the entries of this position.
       Sum := 0;
       for I in First .. Last - 1 loop
-         Sum := Sum + Natural'Max (Book (I).Weight, 1);
+         Sum := Sum + Natural'Max (Data (Data'First + I).Weight, 1);
       end loop;
       Pick := Random_Weight.Random (Gen) mod Sum;
       declare
@@ -629,7 +639,8 @@ package body BBChess.Polyglot is
       begin
          for I in First .. Last - 1 loop
             declare
-               W : constant Natural := Natural'Max (Book (I).Weight, 1);
+               W : constant Natural :=
+                 Natural'Max (Data (Data'First + I).Weight, 1);
             begin
                if Pick < W then
                   Chosen := I;
@@ -638,8 +649,25 @@ package body BBChess.Polyglot is
                Pick := Pick - W;
             end;
          end loop;
-         return Decode (Position, Book (Chosen).Move, Move);
+         return Decode (Position, Data (Data'First + Chosen).Move, Move);
       end;
+   end Choose;
+
+   -----------
+   -- Probe --
+   -----------
+
+   function Probe (Position : in Position_Type; Move : out Move_Type)
+     return Boolean
+   is
+   begin
+      Move := Empty_Move;
+      if Book /= null then
+         return Choose (Book.all, Position, Move);     --  file book wins
+      elsif Embedded_Active then
+         return Choose (BBChess.Embedded_Book.Entries, Position, Move);
+      end if;
+      return False;
    end Probe;
 
 end BBChess.Polyglot;
