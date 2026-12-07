@@ -116,7 +116,7 @@ define do_build
 	$(GPRBUILD) -P $(GPR) -XMode=$(1) $(2)
 endef
 
-.PHONY: all release checked portable debug test bench book book-engine book-check book-report info clean help
+.PHONY: all release checked portable debug test bench book book-engine book-embed book-check book-report info clean help
 
 all: release
 
@@ -169,6 +169,19 @@ book-engine: release
 	$(PYTHON) book/make_seeds.py --engine $(EXE) --out $(BOOK) \
 	  --seeds book/seeds.epd $(ENGINE_BOOK_ARGS)
 
+# Replace the book compiled into the executable. Two routes, and this is the
+# compiled one: point BOOK at any Polyglot .bin (a human book, a fetched CC0
+# book, your own), and the Ada table is regenerated, the release binary rebuilt
+# from it, and the self-tests re-run. For a book you only want to *try*, skip
+# all of this and pass --book / setoption BookFile: a file always wins over the
+# embedded one.
+book-embed:
+	$(PYTHON) book/check_book.py $(BOOK) --structure-only
+	$(PYTHON) scripts/gen_embedded_book.py $(BOOK)
+	$(MAKE) --no-print-directory release
+	@$(EXE) --selftest
+	@ls -l $(EXE) | awk '{printf "binary    : %s (%d bytes)\n", $$9, $$5}'
+
 book-check:
 	$(PYTHON) book/check_book.py $(BOOK) --seeds book/seeds.epd $(BOOK_CHECK_ARGS)
 
@@ -208,6 +221,7 @@ help:
 	@echo "  make bench        release + --bench [DEPTH=n]"
 	@echo "  make book         generate books/book.bin from human games (BOOK_ARGS=--from-pgn FILE)"
 	@echo "  make book-engine  generate books/book.bin from the engine's own evaluation"
+	@echo "  make book-embed   compile BOOK=<file.bin> into the executable and rebuild"
 	@echo "                    (book targets need python-chess: PYTHON=~/.venvs/chess/bin/python3)"
 	@echo "  make book-check   validate the book (structure + legality)"
 	@echo "  make book-report  depth, branching and diversity report"

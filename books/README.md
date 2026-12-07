@@ -58,6 +58,32 @@ Then rebuild and run `--selftest`: five checks cover the embedded book (sorted
 table, activation, a legal answer in the initial position, legal repeated
 draws, release on close).
 
+## Replacing the book
+
+**To try one, no rebuild.** A file always wins over the embedded book:
+
+```bash
+./bin/babachess --book /path/to/book.bin        # one run
+setoption name BookFile value /path/to/book.bin # in a UCI session
+```
+
+**To ship one, one command.** Point `BOOK` at any Polyglot `.bin` — a human
+book from `book/`, a fetched CC0 book, your own — and the Ada table is
+regenerated from it, the release binary rebuilt and the self-tests re-run:
+
+```bash
+make book-embed PYTHON=~/.venvs/chess/bin/python3 BOOK=my-book.bin
+```
+
+It checks the file's structure first (a malformed `.bin` is rejected instead of
+being compiled into a binary that then has to be discarded), prints the new
+entry count and binary size, and ends on `--selftest`, where five checks cover
+the embedded table. Commit the regenerated `src/bbchess-embedded_book.ads`:
+that file, not the `.bin`, is what the build consumes.
+
+The binary grows by about 16 bytes per entry, so a 280,000-entry human book
+adds ~4.5 MiB — which is why the shipped one is the small engine book.
+
 ## Prefer a human book?
 
 Two generators build one from games, both CC0-compatible:
