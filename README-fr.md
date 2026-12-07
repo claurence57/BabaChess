@@ -143,7 +143,7 @@ externe dans une interface graphique compatible UCI.
   mais le moteur ne parle plus le protocole XBoard natif.
 
 Le moteur **trouve `books/book.bin` tout seul** (à côté de l'exécutable, un
-répertoire au-dessus, `./books/`, `~/ .babachess/book.bin`) ; remplacez-le par
+répertoire au-dessus, `./books/`, `~/.babachess/book.bin`) ; remplacez-le par
 `--book <file>` ou l'option UCI `BookFile`.
 
 Vérification de bon fonctionnement :

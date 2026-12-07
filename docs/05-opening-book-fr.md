@@ -142,7 +142,9 @@ l'exécutable** : **22 688 entrées** produites par le moteur lui-même
 à la profondeur 9, sur huit demi-coups), compilées dans
 `BBChess.Embedded_Book` sous forme de table Ada. Rien à installer à côté du
 binaire, aucune donnée tierce, et `scripts/gen_embedded_book.py` régénère
-l'unité depuis un `.bin` (`--check` détecte une unité périmée).
+l'unité depuis un `.bin` (`--verify-unit`, exécuté en CI, prouve que la table
+versionnée correspond au condensat de son en-tête ; `--check` compare à un
+`.bin` que vous avez).
 
 La recherche du livre suit une seule règle : `OwnBook = false` désactive tout
 livre ; sinon un `BookFile` explicite (ou `--book`) l'emporte quand son fichier

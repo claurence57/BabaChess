@@ -17,10 +17,11 @@ self-test passent à **331** (release, portable) et **344** (debug, checked),
 les cinq nouveaux contrôles portant sur le livre embarqué.
 
 - **Livre d'ouverture embarqué.** `books/book.bin` n'est plus un fichier à
-  côté du binaire : ses 22 688 entrées (346 Kio, produites par le moteur
+  côté du binaire : ses 22 688 entrées (363 008 octets, 354,5 Kio, produites par le moteur
   lui-même via `book/make_seeds.py`) sont compilées dans
   `BBChess.Embedded_Book`, régénérables par `scripts/gen_embedded_book.py`
-  (`--check` en CI). Le chaînage est explicite : `OwnBook = false` désactive
+  (`--verify-unit` en CI : la table doit correspondre au condensat que son
+  en-tête déclare, sans avoir besoin du `.bin`). Le chaînage est explicite : `OwnBook = false` désactive
   tout livre ; un `BookFile` explicite qui se charge l'emporte ; un fichier
   absent, illisible ou malformé fait basculer sur le livre embarqué, signalé
   une fois par `info string`. Les archives continuent de fournir le `.bin`
@@ -57,7 +58,7 @@ les cinq nouveaux contrôles portant sur le livre embarqué.
 - **Le livre livré est produit par le moteur.** Les archives embarquent un
   livre généré par BabaChess lui-même (`make book-engine`, `book/make_seeds.py` :
   coups à moins de 20 centièmes du meilleur à la profondeur 9, huit demi-coups,
-  22 688 entrées, 346 Kio) au lieu d'un livre dérivé de parties Lichess. Aucune
+  363 008 octets, 354,5 Kio) au lieu d'un livre dérivé de parties Lichess. Aucune
   donnée tierce, reproductible depuis le tag ; le livre humain reste
   disponible en local. Coût : ~80 min de moteur par release.
 - **Paramètres de tuning dans un seul package.** Les 89 scalaires réglables
@@ -131,7 +132,7 @@ les cinq nouveaux contrôles portant sur le livre embarqué.
   `v1.x-final` marque le commit gelé, ce qui conserve l'historique 1.x sans
   branche séparée.
 
-## Unreleased — portage ARM64 (AArch64)
+### Portage ARM64 (AArch64)
 
 - **Build portable.** `babachess.gpr` gagne une variable `BABA_TARGET`
   (`x86_64` par défaut, donc une construction x86-64 directe reste inchangée) :
@@ -159,7 +160,7 @@ les cinq nouveaux contrôles portant sur le livre embarqué.
   (référence x86-64, correctifs seulement) et `babachess-2.x` devient le
   développement actif avec ARM64.
 
-## Unreleased — durcissement : horloge, FEN strict, ressources et contrats
+### Durcissement : horloge, FEN strict, ressources et contrats
 
 - **Horloge épuisée = réponse immédiate.** Un `go` avec `wtime`/`btime` nuls ou
   un overhead supérieur au reliquat ne lance plus une recherche d'une seconde :
@@ -214,7 +215,7 @@ les cinq nouveaux contrôles portant sur le livre embarqué.
   **0/1000** ; benches inchangés à **467 051 / 1 809 934 / 4 767 382** nœuds
   à chaque étape.
 
-## Unreleased — plateau et évaluation statique
+### Plateau et évaluation statique
 
 - **Quatre vues cohérentes encapsulées.** `Pieces`, `All_Occ`, `Color_Occ` et
   `Squares` sont réunies dans un `Board_State` privé. Les lectures utilisent des

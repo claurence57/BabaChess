@@ -74,12 +74,12 @@ Requires `python-chess` (the project venv: `~/.venvs/chess`).
   `--min-games` games. `--drop-losing-side` is an opt-in experiment, not the
   default. This is the "human openings" policy: sound, but it inherits the
   style of whoever played the games.
-- **Seeds + evaluation** (`--from-seeds`) — **not implemented yet**. The
-  intended policy: for every position reached from `seeds.epd`, evaluate the
-  candidate moves at a fixed depth and keep those within a centipawn margin of
-  the best, weighted by that margin. This is the "engine policy": it cannot
-  encode a line the engine itself believes is bad, and it is the one to prefer
-  once the margin and depth have been measured.
+- **Seeds + evaluation** (`make_seeds.py`, the book that ships) — implemented.
+  For every position reached from `seeds.epd` (the initial position by default)
+  it asks the engine for its K best moves at a fixed depth through `MultiPV`,
+  keeps those within a centipawn margin of the best and weights them by how
+  close they are. This is the "engine policy": it cannot encode a line the
+  engine itself believes is bad. Parameters and their calibration below.
 
 The choice between them is a measurement decision, not a taste decision: the
 report gives diversity, and the honest test of a book is a diversity plus
@@ -135,10 +135,13 @@ plies costs nothing: it only ever finds transpositions of positions the book
 already offers, and generating at `--max-ply 16` would add deeper theory rather
 than repair a gap.
 
-The `.bin` is generated, not committed (see `.gitignore`). It carries no
-attribution obligation (the games are CC0), but the recipe above is what makes
-the artifact reproducible: same months, same filter, same commit of the
-generator.
+The `.bin` is generated, not committed (see `.gitignore`): it is an artifact.
+What is committed is the **Ada table** built from it
+(`src/bbchess-embedded_book.ads`), because the build must work without any
+`.bin`; `scripts/gen_embedded_book.py` regenerates that unit from a `.bin` and
+`--verify-unit` checks the committed table against the digest its header
+declares. The recipe above is what makes the artifact reproducible: same
+months, same filter, same commit of the generator.
 
 ## Which book ships
 
@@ -229,7 +232,13 @@ python3 book/prune_book.py books/book.bin --out books/book.pruned.bin
 
 ## Status
 
-Scaffolding, generator (PGN + parallel counting), validator and report are in
-place; the seeds+evaluation generator is the next step. `books/book.bin` is a
-generated artifact: it is **not** committed (see `.gitignore`), and the release
-workflow embeds it in the archives.
+Complete: both generators (human games with parallel counting, and the engine
+policy that produces the shipped book), the pruner, the validator, the report,
+the hermetic round-trip in CI, and the embedding step that compiles the book
+into the executable.
+
+`books/book.bin` is a generated artifact and is **not** committed (see
+`.gitignore`); `src/bbchess-embedded_book.ads` **is** committed, because the
+build must not depend on a `.bin`. The release workflow regenerates the book
+from the tagged binary, embeds it, and ships the `.bin` in each archive and as a
+separate asset.

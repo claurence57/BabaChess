@@ -104,7 +104,9 @@ package BBChess.Embedded_Book is
 {body}
      ];
 
-   Source_File   : constant String := "{source.name}";
+   Source_File     : constant String := "{source.name}";
+   Source_Size     : constant := {source.stat().st_size};
+   Source_Entries  : constant := {len(entries)};
    Source_SHA256 : constant String :=
      "{digest}";
    --  Provenance of the table above, so a binary can be traced back to the
@@ -114,14 +116,64 @@ end BBChess.Embedded_Book;
 '''
 
 
+ENTRY_LINE = __import__("re").compile(
+    r"\(Key => 16#([0-9A-Fa-f]+)#, Move => (\d+), Weight => (\d+)\)")
+
+
+def verify_unit(path: Path) -> int:
+    """Check the committed unit against the digest it declares.
+
+    The .bin is not in the repository, so CI cannot regenerate the unit. It can
+    still prove that the table and the header agree: parse the Ada entries,
+    rebuild the 16-byte records and hash them. A hand-edited table, a truncated
+    paste or a stale header then fails the gate instead of shipping.
+    """
+    text = path.read_text(encoding="utf-8")
+    declared = None
+    for line in text.splitlines():
+        if "Source_SHA256" in line:
+            start = line.find('"')
+            if start < 0:                       # digest on the following line
+                continue
+            declared = line[start + 1:line.rfind('"')]
+        elif declared is None and '"' in line and len(line.strip()) >= 64:
+            declared = line.strip().strip('";')
+    if declared is None or len(declared) != 64:
+        sys.exit(f"{path}: cannot read the declared SHA256")
+
+    entries = [(int(k, 16), int(m), int(w))
+               for k, m, w in ENTRY_LINE.findall(text)]
+    if not entries:
+        sys.exit(f"{path}: no entries found")
+
+    blob = b"".join(ENTRY.pack(key, move, weight, 0)
+                    for key, move, weight in entries)
+    digest = hashlib.sha256(blob).hexdigest()
+    if digest != declared:
+        sys.exit(f"{path}: the table does not match its declared digest\n"
+                 f"  declared: {declared}\n  computed: {digest}")
+    print(f"{path.name}: {len(entries)} entries, {len(blob)} bytes, "
+          f"sha256 {digest[:16]}... -- matches the header")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Generate BBChess.Embedded_Book from a Polyglot book")
-    parser.add_argument("book", metavar="BOOK")
+    parser.add_argument("book", metavar="BOOK", nargs="?")
     parser.add_argument("--out", metavar="FILE", default=str(UNIT))
+    parser.add_argument("--verify-unit", action="store_true",
+                        help="check the committed Ada unit against the "
+                             "digest it declares (needs no .bin; this is what "
+                             "CI runs)")
     parser.add_argument("--check", action="store_true",
                         help="fail if the committed unit is not current")
     args = parser.parse_args()
+
+    if args.verify_unit and args.book in (None, "-"):
+        return verify_unit(UNIT)
+    if args.verify_unit:
+        return verify_unit(Path(args.out) if args.book == "-" else UNIT)
 
     source = Path(args.book)
     if not source.is_file():

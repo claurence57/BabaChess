@@ -22729,7 +22729,9 @@ package BBChess.Embedded_Book is
       (Key => 16#FFE8E8072C3CB07C#, Move => 3929, Weight => 21)
      ];
 
-   Source_File   : constant String := "book.bin";
+   Source_File     : constant String := "book.bin";
+   Source_Size     : constant := 363008;
+   Source_Entries  : constant := 22688;
    Source_SHA256 : constant String :=
      "8a7a458c82e294d30f580f9ab2b3b45bcb4f7aee35eb045943f45fc3cf7df314";
    --  Provenance of the table above, so a binary can be traced back to the

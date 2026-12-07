@@ -134,7 +134,8 @@ the moves within 20 centipawns of its best one at depth 9, for eight plies),
 compiled into `BBChess.Embedded_Book` as an Ada table. There is nothing to
 install next to the binary, it contains no third-party data, and
 `scripts/gen_embedded_book.py` regenerates the unit from a `.bin` (with
-`--check` to catch a stale one).
+`--verify-unit`, which CI runs, to prove the committed table matches the
+  digest its header declares; `--check` compares against a `.bin` you have).
 
 The lookup follows one rule: `OwnBook = false` disables every book; otherwise
 an explicit `BookFile` (or `--book`) wins when its file loads; when the file is

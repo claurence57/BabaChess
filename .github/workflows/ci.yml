@@ -52,6 +52,14 @@ jobs:
           "$RUNNER_TEMP/bookvenv/bin/pip" install --quiet chess==1.11.2
           book/selftest.sh "$RUNNER_TEMP/bookvenv/bin/python"
 
+      # The book is compiled into the executable as an Ada table, and the .bin
+      # it came from is not in the repository, so it cannot be regenerated here.
+      # What can be checked is that the table and the header agree: the script
+      # rebuilds the 16-byte records from the Ada literals and compares their
+      # digest with the constant the unit declares.
+      - name: Embedded book unit matches its declared digest
+        run: python3 scripts/gen_embedded_book.py --verify-unit
+
       # -cargs:ada -gnatwe turns every Ada warning into an error, so this step
       # fails on the first warning (debug already carries -gnatwa -gnatVa).
       - name: Build debug (warnings as errors)
