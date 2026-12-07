@@ -398,6 +398,11 @@ package body BBChess.Polyglot is
    begin
       Close_Book;
       Embedded_Active := True;
+      --  Same seeding as Open_Book. Reset (Gen) without an initiator seeds
+      --  from the clock; a generator left at its elaboration state replays the
+      --  very same draw in every process, which turned the embedded book into
+      --  one fixed opening move.
+      Random_Weight.Reset (Gen);
    end Use_Embedded_Book;
 
    Entry_Size : constant := 16;

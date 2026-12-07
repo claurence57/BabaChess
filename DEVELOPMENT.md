@@ -4464,3 +4464,31 @@ Le workflow de release n'aurait pas attrapé ces deux premiers cas auparavant :
 un tag posé sur `babachess-2.x` publiait un état que `main` ne portait pas, et
 `v2.0.0` a bien pointé sur `f1fefeb` alors que `main` était neuf commits plus
 loin — d'où l'affirmation « le tag est sur main » fausse dès la publication.
+
+## 127. Le livre embarqué jouait toujours le même coup
+
+Le 2.0.0 livrait un livre compilé qui **tirait toujours le même coup** : cent
+processus neufs, position initiale, et cent fois `d2d4`, alors que le livre pèse
+cinq coups (28 %, 19 %, 19 %, 19 %, 16 %).
+
+La cause est dans `Use_Embedded_Book` : `Open_Book` (chemin fichier) termine par
+`Random_Weight.Reset (Gen)`, et chez GNAT ce `Reset` sans initiateur se réensemence
+sur **l'horloge** (`s-rannum.adb`, `Random_Seed.Get_Seed`). Le chemin embarqué
+n'avait pas cette ligne : le générateur restait dans son état d'élaboration, fixe,
+donc le premier tirage de chaque processus était le même. Un livre « pondéré » qui
+ne tire qu'une fois n'est plus un livre, c'est un coup d'ouverture gravé.
+
+Le fichier `books/book.bin` masquait le défaut : le binaire le trouvait par
+`<dir>/../books/book.bin` et le tirage varié venait de lui. La preuve a demandé un
+binaire **copié seul** dans un répertoire sans aucun des six chemins sondés par
+`Load_Default_Book`.
+
+Correctif : un `Reset (Gen)` dans `Use_Embedded_Book`, identique à celui du chemin
+fichier. Vérifié sur le binaire isolé, 100 processus : cinq coups distincts,
+0 % hors livre, **khi² = 1,51 pour 4 degrés de liberté** (p ≈ 0,83) contre les
+poids du livre, et aucune ligne `info depth` — donc aucune recherche.
+
+Garde ajoutée aux auto-tests : vingt tirages depuis la position initiale doivent
+produire **au moins deux coups distincts**. Un générateur non réensemencé échoue
+ce contrôle. Compteurs : 332/332 et 345/345 ; arbre de recherche inchangé
+(467 051 nœuds à la profondeur 9).

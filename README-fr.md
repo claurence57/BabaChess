@@ -96,7 +96,7 @@ l'historique d'optimisation CPU.
 ## Tests
 
 ```bash
-./bin/babachess --selftest    # 331 checks (344 with assertions): perft, Zobrist,
+./bin/babachess --selftest    # 332 checks (345 with assertions): perft, Zobrist,
                               # SEE, Polyglot (+ book hardening, protocol)
 ./bin/babachess --bench 9     # 8 fixed positions at depth 9 -> nodes/time/knps
 ```
@@ -154,7 +154,7 @@ Vérification de bon fonctionnement :
 ```bash
 printf 'uci\nquit\n' | ./babachess    # -> id name BabaChess <version> ... uciok
 ./bin/babachess --version             # -> BabaChess <version>
-./bin/babachess --selftest            # -> 331 checks passed (344 in debug/checked)
+./bin/babachess --selftest            # -> 332 checks passed (345 in debug/checked)
 ```
 
 ## Utilisation du moteur
