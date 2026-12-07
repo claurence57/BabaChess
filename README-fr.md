@@ -210,8 +210,13 @@ partir de la profondeur 8.
 - **Évaluation artisanale, pas de NNUE.** La sécurité du roi est un **point
   faible connu** (les tentatives d'amélioration se sont révélées négatives,
   `DEVELOPMENT.md` §17).
-- **Pas de limiteur de force** (`UCI_LimitStrength`/`UCI_Elo`) ; utilisez un
-  handicap de temps ou moins de `Threads` pour l'affaiblir.
+- **Le limiteur de force n'est pas calibré** (`UCI_LimitStrength`/`UCI_Elo`,
+  1200 à 2800). Il plafonne les **nœuds par coup** (indépendamment de la
+  cadence, comme dit plus haut) : le réglage est monotone entre ses bornes mais
+  ne correspond pas à un Elo mesuré — la même valeur joue plus fort sur une
+  machine rapide, et plus faible dès que l'horloge coupe la recherche avant le
+  plafond. Pour un adversaire classé, ajoutez un handicap de temps ou moins de
+  `Threads`.
 
 ## Licence
 

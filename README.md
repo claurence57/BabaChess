@@ -193,8 +193,12 @@ safety, phase, ...). The `info` line carries `depth`, `seldepth`, `multipv`,
   bring little strength.
 - **Handcrafted evaluation, no NNUE.** King safety is a **known weak point**
   (improvement attempts measured negative, `DEVELOPMENT.md` §17).
-- **No engine-strength limiter** (`UCI_LimitStrength`/`UCI_Elo`); use a time
-  handicap or fewer `Threads` to weaken it.
+- **The strength limiter is uncalibrated** (`UCI_LimitStrength`/`UCI_Elo`,
+  1200-2800). It caps **nodes per move** (independent of the clock, as above),
+  so the setting is monotone between its ends but is not a measured Elo: the
+  same value plays stronger on a faster machine, and weaker whenever the clock
+  cuts the search before the cap is reached. For a rated opponent, add a time
+  handicap or fewer `Threads`.
 
 ## Licence
 
