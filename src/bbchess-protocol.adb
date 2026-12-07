@@ -216,6 +216,10 @@ package body BBChess.Protocol is
       --  silently accepted (nothing to print to yet).
       if Status /= BBChess.Polyglot.Loaded then
          Emit ("info string " & BBChess.Polyglot.Status_Message (Status, Path));
+         --  An explicit BookFile that cannot be used does not leave the
+         --  engine bookless: the embedded book takes over, silently apart
+         --  from the line above, which names the file that failed.
+         BBChess.Polyglot.Use_Embedded_Book;
       end if;
    end Configure_Book;
 

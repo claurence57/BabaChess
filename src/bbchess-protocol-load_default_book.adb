@@ -24,4 +24,10 @@ begin
          return;
       end if;
    end loop;
+
+   --  No file book anywhere: the one compiled into the executable takes over.
+   --  The engine therefore always has an opening book, with nothing to
+   --  install next to the binary; the conventional locations above still win
+   --  when they exist, so a user can drop in a book of their own.
+   BBChess.Polyglot.Use_Embedded_Book;
 end Load_Default_Book;
