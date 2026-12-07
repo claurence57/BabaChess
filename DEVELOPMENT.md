@@ -4436,3 +4436,31 @@ hors baseline dans le code du moteur (les 126 `vpxor`/`vpternlogd`/`shrx`/… du
 binaire statique appartiennent toutes à des clones IFUNC de la libc, choisis à
 l'exécution selon le CPU), et le binaire lancé depuis un répertoire neutre joue
 `b1c3` — le livre est bien dans l'exécutable.
+
+### Politique de branches, et ce qui l'applique
+
+**On développe sur `babachess-2.x`, on fige sur `main`.** `main` est la branche
+par défaut et ne porte que des états publiés ; la branche de développement
+avance, et à chaque version on la fusionne dans `main` puis on tague `main`.
+
+Trois règles, chacune tenue par un mécanisme et non par la mémoire :
+
+1. **Le tag marque `main`.** Le job `book` du workflow de release refuse un tag
+   dont le commit n'est pas atteignable depuis `main` (`git merge-base
+   --is-ancestor`, clone complet) : tager une branche de développement échoue
+   tout de suite, avec la commande à faire à la place.
+2. **Un numéro de version désigne un seul commit.** Après une release, la
+   branche de développement passe à la version suivante suffixée `-dev`
+   (`2.1.0-dev` aujourd'hui, `main` restant en `2.0.0`). Au moment de la
+   release, on remet la version exacte **avant** de fusionner, sinon le binaire
+   annoncerait `-dev` : un contrôle du job `linux` compare la sortie de
+   `--version` au nom du tag et échoue sur un écart.
+3. **Les branches sont protégées.** `main` exige une pull request et les deux
+   vérifications de la CI ; `babachess-2.x` exige les mêmes vérifications
+   (push direct permis, c'est la ligne de développement). Ni force-push ni
+   suppression sur l'une comme sur l'autre.
+
+Le workflow de release n'aurait pas attrapé ces deux premiers cas auparavant :
+un tag posé sur `babachess-2.x` publiait un état que `main` ne portait pas, et
+`v2.0.0` a bien pointé sur `f1fefeb` alors que `main` était neuf commits plus
+loin — d'où l'affirmation « le tag est sur main » fausse dès la publication.

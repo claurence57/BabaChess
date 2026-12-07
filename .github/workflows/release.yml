@@ -8,6 +8,9 @@ name: Release
 # set from release_notes-<major>.x/RELEASE_NOTES_<version>.md and the archives
 # are attached to it.
 # A manual run with release_tag=vX.Y.Z does the same for an existing tag.
+#
+# A tag on the development branch is refused: the tag marks the state of main,
+# and a workflow refuses to publish a commit main does not carry.
 on:
   push:
     # Semantic versions only: the freeze tag v1.x-final is a bookmark, not a
@@ -17,9 +20,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version for the archive names (e.g. 1.6.0)'
-        required: true
-        default: '1.6.0'
+        description: 'Version for the archive names (e.g. 2.1.0); empty = from the tag'
+        required: false
+        default: ''
       release_tag:
         description: 'Existing tag to attach the notes and archives to (e.g. v1.6.0); empty = build only'
         required: false
@@ -47,6 +50,20 @@ jobs:
         with:
           # A manual run with release_tag builds the tagged sources, not main.
           ref: ${{ github.event.inputs.release_tag || github.ref }}
+          # The ancestry check below needs the history, not a shallow clone.
+          fetch-depth: 0
+      # main is the released line: a tag names the state of main, so tagging a
+      # development commit makes the tag and the default branch disagree about
+      # what was published. Merge into main first, then tag main.
+      - name: The tag is on main
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+            echo "::error::$(git rev-parse --short HEAD) is not on main"
+            echo "    merge the development branch into main, then tag main:"
+            echo "    git checkout main && git merge --no-ff <branch> && git tag -a vX.Y.Z"
+            exit 1
+          fi
       - name: Install GNAT toolchain
         run: |
           sudo apt-get update -qq
@@ -115,6 +132,20 @@ jobs:
       - name: Check the ISA of the built binary
         run: python3 scripts/check_isa.py ./bin/babachess ${{ matrix.label }}
 
+      # The archive name, the release title and the engine's own `id name` must
+      # agree: a development version left in bbchess-text.ads is caught here.
+      - name: The binary announces the release version
+        env:
+          VERSION: ${{ github.event.inputs.version || github.ref_name }}
+        run: |
+          V="${VERSION#v}"
+          GOT="$(./bin/babachess --version | awk '{print $2}')"
+          if [ "$GOT" != "$V" ]; then
+            echo "::error::binary says $GOT, tag says $V"
+            echo "    set BabaChess_Version in src/bbchess-text.ads before tagging"
+            exit 1
+          fi
+
       - name: Confirm no GNAT runtime dependency
         run: |
           ldd bin/babachess | tee /tmp/ldd.txt
@@ -132,7 +163,7 @@ jobs:
           VERSION: ${{ github.event.inputs.version || github.ref_name }}
         run: |
           V="${VERSION#v}"
-          [[ "$V" =~ ^[0-9] ]] || V="1.6.0"
+          [[ "$V" =~ ^[0-9] ]] || { echo "::error::no version in $VERSION"; exit 1; }
           scripts/package_release.sh --binary bin/babachess --os linux \
             --build ${{ matrix.label }} --version "$V" --book books/book.bin
 
@@ -202,7 +233,7 @@ jobs:
           VERSION: ${{ github.event.inputs.version || github.ref_name }}
         run: |
           V="${VERSION#v}"
-          [[ "$V" =~ ^[0-9] ]] || V="1.6.0"
+          [[ "$V" =~ ^[0-9] ]] || { echo "::error::no version in $VERSION"; exit 1; }
           scripts/package_release.sh --binary bin/babachess.exe --os windows \
             --build ${{ matrix.label }} --version "$V" --book books/book.bin
 
@@ -246,7 +277,7 @@ jobs:
           TAG="${{ github.event.inputs.release_tag || github.ref_name }}"
           VERSION="${{ github.event.inputs.version || github.ref_name }}"
           V="${VERSION#v}"
-          [[ "$V" =~ ^[0-9] ]] || V="1.6.0"
+          [[ "$V" =~ ^[0-9] ]] || { echo "::error::no version in $VERSION"; exit 1; }
           # Notes live in a directory per major line (release_notes-1.x/,
           # release_notes-2.x/). A tag whose notes are missing fails here,
           # rather than publishing a release with an empty body.
