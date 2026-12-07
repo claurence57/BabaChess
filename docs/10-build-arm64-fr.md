@@ -169,7 +169,7 @@ self-test sous qemu à chaque push ; il ne publie rien.
 | Branche | Rôle |
 |---|---|
 | `main` | ligne 1.x figée : référence x86-64, correctifs de bugs uniquement (branche par défaut du dépôt) |
-| `babachess-2.x` | développement actif, inclut le support ARM64 (ce portage) ; fera avancer `main` (tag `v2.0`) une fois stable |
+| `babachess-2.x` | développement actif, inclut le support ARM64 (ce portage) ; publiée en **2.0.0** (tag `v2.0.0`), sur laquelle `main` pourra être avancée |
 
 La ligne 1.x reste la référence de force ; tout changement de comportement
 mesuré (recherche, évaluation) est développé sur `babachess-2.x`, validé par

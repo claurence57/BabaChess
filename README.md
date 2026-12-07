@@ -78,8 +78,9 @@ release binary). From x86-64, `gprbuild --config=<cross>.cgpr -P babachess.gpr
 packages, the `gprconfig` step and the qemu validation.
 
 **Branches.** `main` is the frozen 1.x line: the x86-64 reference (bug fixes
-only). `babachess-2.x` is the active development branch and carries the ARM64
-support; once it is stable it advances `main` under the `v2.0` tag.
+only). `babachess-2.x` is the active development branch, carries the ARM64
+support and is released as **2.0.0** (tag `v2.0.0`); `main` can be
+fast-forwarded to that tag when the 1.x line is retired.
 
 See `src/doc/build-and-cpu-en.md` for the exact compiler switches and the CPU
 optimization history.
