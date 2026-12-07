@@ -149,7 +149,8 @@ test: release
 
 # --- Opening book (book/ sub-project) ------------------------------------
 # The book is a generated artifact: books/book.bin is not committed. These
-# targets need python-chess (the project venv has it).
+# targets need python-chess, which the system python3 usually lacks -- pass the
+# interpreter explicitly:  make book PYTHON=~/.venvs/chess/bin/python3
 PYTHON ?= python3
 BOOK   ?= books/book.bin
 
@@ -207,6 +208,7 @@ help:
 	@echo "  make bench        release + --bench [DEPTH=n]"
 	@echo "  make book         generate books/book.bin from human games (BOOK_ARGS=--from-pgn FILE)"
 	@echo "  make book-engine  generate books/book.bin from the engine's own evaluation"
+	@echo "                    (book targets need python-chess: PYTHON=~/.venvs/chess/bin/python3)"
 	@echo "  make book-check   validate the book (structure + legality)"
 	@echo "  make book-report  depth, branching and diversity report"
 	@echo "  make info         show the detected CPU / chosen switches"
