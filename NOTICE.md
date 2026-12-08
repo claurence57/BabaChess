@@ -60,6 +60,11 @@ carries **no third-party data** and raises no licensing question of its own;
 it is reproducible from the tag alone (same engine, same parameters, same
 file).
 
+The book is distributed under **GPL-3.0-or-later**, the same licence as the
+engine: it has no separate terms, no attribution requirement beyond this notice,
+and no third party holds rights in it. A redistributor that keeps the book with
+BabaChess, or reuses it elsewhere, has nothing extra to comply with.
+
 The parameters are recorded in `book/README.md` together with the measurement
 that fixes them.
 
