@@ -4451,7 +4451,7 @@ Trois règles, chacune tenue par un mécanisme et non par la mémoire :
    tout de suite, avec la commande à faire à la place.
 2. **Un numéro de version désigne un seul commit.** Après une release, la
    branche de développement passe à la version suivante suffixée `-dev`
-   (`2.1.0-dev` aujourd'hui, `main` restant en `2.0.0`). Au moment de la
+   (`2.1.0-dev` aujourd'hui, `main` restant sur la version publiée, `2.0.1`). Au moment de la
    release, on remet la version exacte **avant** de fusionner, sinon le binaire
    annoncerait `-dev` : un contrôle du job `linux` compare la sortie de
    `--version` au nom du tag et échoue sur un écart.
