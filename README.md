@@ -212,6 +212,11 @@ Exception: the **C** components reused from Fathom (`src/fathom/`, the Syzygy
 tablebase probe, and its bundled `stdendian.h`) are under the **MIT** licence —
 see `src/fathom/LICENSE`. Details in `NOTICE.md`.
 
+The **bundled opening book is the project's own work** — the engine generates it,
+so it contains no third-party data — and it is distributed under the same
+**GPL-3.0-or-later**: no separate terms, no attribution beyond `NOTICE.md`, and
+nothing extra for a redistributor.
+
 ## Credits
 
 - BabaChess is a fork of **AdaChess** by the AdaChess project

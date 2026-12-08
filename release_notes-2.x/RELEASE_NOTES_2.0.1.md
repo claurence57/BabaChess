@@ -48,3 +48,14 @@ book is still used in preference; this fix only affects the built-in one.
 Linux and Windows, x86-64, in `bmi2` (POPCNT/BMI2 required) and `portable`
 variants, each with `SHA256SUMS`. The book also ships on its own as
 `babachess-2.0.1-book.bin`.
+
+## Licence
+
+BabaChess is **GPL-3.0-or-later**, except the vendored Fathom tablebase probe
+(`src/fathom/`, MIT).
+
+The **bundled opening book is the project's own work**: the engine generated it,
+so it carries no third-party data, and it is distributed under the same
+**GPL-3.0-or-later**. It has no separate terms, needs no attribution beyond
+`NOTICE.md`, and adds nothing for a redistributor to comply with. The same holds
+for the standalone book asset.

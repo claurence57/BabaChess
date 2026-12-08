@@ -229,6 +229,11 @@ Exception : les composants **C** réutilisés de Fathom (`src/fathom/`, la sonde
 tables de finales Syzygy et son `stdendian.h` intégré) sont sous licence **MIT**,
 voir `src/fathom/LICENSE`. Détails dans `NOTICE.md`.
 
+Le **livre d'ouverture embarqué est un travail du projet** — c'est le moteur qui
+le produit, il ne contient donc aucune donnée tierce — et il est distribué sous
+la même **GPL-3.0-or-later** : pas de conditions séparées, aucune attribution
+au-delà de `NOTICE.md`, rien de plus à respecter pour un redistributeur.
+
 ## Crédits
 
 - BabaChess est un fork d'**AdaChess** par le projet AdaChess

@@ -65,3 +65,14 @@ Linux and Windows, x86-64, in `bmi2` (POPCNT/BMI2 required) and `portable`
 variants, each with `SHA256SUMS`. The book is also published on its own as
 `babachess-2.0.0-book.bin`, so the opening can be updated without replacing the
 engine.
+
+## Licence
+
+BabaChess is **GPL-3.0-or-later**, except the vendored Fathom tablebase probe
+(`src/fathom/`, MIT).
+
+The **bundled opening book is the project's own work**: the engine generated it,
+so it carries no third-party data, and it is distributed under the same
+**GPL-3.0-or-later**. It has no separate terms, needs no attribution beyond
+`NOTICE.md`, and adds nothing for a redistributor to comply with. The same holds
+for the standalone book asset.
