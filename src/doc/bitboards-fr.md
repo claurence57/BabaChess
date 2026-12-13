@@ -25,6 +25,33 @@ L'index d'une case est `Rank * 8 + File`, avec la convention suivante
 - `bit 0` = **a1**, `bit 63` = **h8**.
 - Augmenter l'index va vers le nord : `+8` par rang, `+1` par colonne.
 
+```text
+          file A   B   C   D   E   F   G   H
+rank 8  ┌────┬────┬────┬────┬────┬────┬────┬────┐
+    56  │ 56 │ 57 │ 58 │ 59 │ 60 │ 61 │ 62 │ 63 │   rangée 8 (Noirs)
+        ├────┼────┼────┼────┼────┼────┼────┼────┤
+    48  │ 48 │ 49 │ 50 │ 51 │ 52 │ 53 │ 54 │ 55 │   rangée 7
+        ├────┼────┼────┼────┼────┼────┼────┼────┤
+    40  │ 40 │ 41 │ 42 │ 43 │ 44 │ 45 │ 46 │ 47 │   rangée 6
+        ├────┼────┼────┼────┼────┼────┼────┼────┤
+    32  │ 32 │ 33 │ 34 │ 35 │ 36 │ 37 │ 38 │ 39 │   rangée 5
+        ├────┼────┼────┼────┼────┼────┼────┼────┤
+    24  │ 24 │ 25 │ 26 │ 27 │ 28 │ 29 │ 30 │ 31 │   rangée 4
+        ├────┼────┼────┼────┼────┼────┼────┼────┤
+    16  │ 16 │ 17 │ 18 │ 19 │ 20 │ 21 │ 22 │ 23 │   rangée 3
+        ├────┼────┼────┼────┼────┼────┼────┼────┤
+     8  │  8 │  9 │ 10 │ 11 │ 12 │ 13 │ 14 │ 15 │   rangée 2
+        ├────┼────┼────┼────┼────┼────┼────┼────┤
+     0  │  0 │  1 │  2 │  3 │  4 │  5 │  6 │  7 │   rangée 1 (Blancs)
+        └────┴────┴────┴────┴────┴────┴────┴────┘
+          a1   b1   c1   d1   e1   f1   g1   h1
+```
+
+Deux conséquences pratiques, exploitées plus bas : **avancer d'une rangée** est
+un décalage de 8 bits (×256 vers le nord, ÷256 vers le sud) et **changer de
+colonne** un décalage de 1 bit — d'où les multiplications par 128 et 512 pour
+les captures de pions, qui combinent les deux.
+
 ```ada
 function File_Of (Square : in Square_Type) return Natural is (Square mod 8);
 function Rank_Of (Square : in Square_Type) return Natural is (Square / 8);
@@ -53,6 +80,26 @@ type Position_Type is record
    -- ... roque, en passant, compteurs, Zobrist, matériel
 end record;
 ```
+
+Vue d'ensemble de la structure, telle qu'elle tient en mémoire :
+
+```text
+Position_Type
+├── Board : Board_State                       (privé)
+│   ├── Pieces    : 12 × Bitboard             White_Pawn, …, Black_King
+│   ├── Color_Occ :  2 × Bitboard             occupation des Blancs, des Noirs
+│   ├── All_Occ   :      Bitboard             union des deux (cases occupées)
+│   └── Squares   : 64 × Piece_Type           quelle pièce sur quelle case
+├── Side       : Color_Type                   trait
+├── Castle     : Castle_Rights_Type           un booléen par camp et par aile
+├── En_Passant : En_Passant_Type              case de prise ou Ep_None
+└── Derived    : Derived_State                clé Zobrist, matériel + PST, horloges
+```
+
+`Pieces` répond à « où sont les tours blanches ? » en un `and` ; `Squares` répond
+à « qu'y a-t-il en e4 ? » en un accès indexé. Les deux sont maintenus ensemble
+par `Put_Piece` / `Remove_Piece` / `Move_Piece`, ce qui rend impossible de n'en
+mettre qu'un à jour — c'est l'invariant que vérifient les auto-tests.
 
 `Piece_Type` (dans `bbchess-pieces.ads`) est ordonné pour que chaque couleur
 occupe un bloc contigu de six valeurs, `White_Pawn .. White_King` puis
@@ -269,6 +316,12 @@ indépendant (`DEVELOPMENT.md` §2 et §4). Règle d'or du projet : **tout
 changement de movegen, recherche ou évaluation doit garder `--selftest` vert
 et les comptes de perft inchangés.**
 
+Pour aller plus loin que les quatre positions ci-dessus (les six positions de
+référence, la profondeur 6, le diagnostic par sous-arbres), voir
+[outils-et-tests-fr.md](outils-et-tests-fr.md) : `--perft FEN DEPTH` compte une
+position isolée, `scripts/perft_suite.sh --deep` rejoue la suite complète, et
+`--selftest` en est la version courte exécutée à chaque commit.
+
 ## 8. Les deux modes de compilation
 
 **`release`** compile Ada et C avec `-O3 -mpopcnt -mbmi -mbmi2`. `Pext`,
@@ -291,12 +344,22 @@ même (même bijection, même index). Les tables construites à l'élaboration
 sont bit pour bit identiques, et la génération de coups ne connaît pas le
 mode de compilation.
 
-C'est mesuré dans `DEVELOPMENT.md` §16 : `--bench 9` donne **le même arbre**
-(780 851 nœuds) dans les deux modes, seul le débit change (environ
-1,46 M knps en `release` contre 1,07 M en `portable`, environ 27 % plus
-lent). `--selftest` reste vert, perft 1 à 5 inchangé. Attention : les deux
-modes partagent `obj/`, donc ne pas mélanger les builds dans un même
-arbre.
+C'est mesuré à chaque `--selftest` et à chaque `--bench` : les deux modes
+produisent **le même arbre** — `--bench 9` donne 467 051 nœuds dans les deux cas,
+`--bench 12` 1 809 934, `--bench 14` 4 767 382 —, seul le débit change.
+`--selftest` reste vert, perft 1 à 5 inchangé.
+
+L'écart de débit, lui, dépend du processeur. Sur un CPU où `PEXT` est une
+instruction simple (Intel Haswell et suivants, AMD Zen 3 et suivants), le repli
+logiciel coûte environ 25 % de vitesse. Sur un **Zen 1/Zen 2**, où `PEXT` est
+microcodé, l'instruction ne gagne rien : mesuré ici sur un EPYC de première
+génération, `--bench 9` donne 0,72–0,80 s en `portable` contre 0,72–0,86 s en
+`release`, soit un écart dans le bruit. Autrement dit, le mode `portable` est le
+plus sûr et, sur ce type de machine, gratuit — mais cela se mesure, ne se
+suppose pas.
+
+Attention : les deux modes partagent `obj/`, donc ne pas mélanger les builds
+dans un même arbre.
 
 ## Références
 

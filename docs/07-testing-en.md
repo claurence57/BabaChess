@@ -13,7 +13,9 @@ The first line of defence is **perft**: a node count from walking every legal
 move to a fixed depth, usually five or six from the start. Its published counts
 (20, 400, 8 902, 197 281 and 4 865 609 at depths 1 to 5) act as an external
 oracle, and a wrong count is a rules bug (legality, castling, en passant,
-promotion), never a strength improvement.
+promotion), never a strength improvement. The full definition, a hand-countable
+example, the six reference positions and how to read a divergence are in
+[src/doc/outils-et-tests-en.md](../src/doc/outils-et-tests-en.md).
 
 Around perft sits an internal battery: bitboard primitives, Zobrist hashing,
 packed move round-trips, FEN validation, search sanity, repetition and SEE.

@@ -43,7 +43,7 @@ parle **UCI**.
 - Livre d'ouvertures **Polyglot** et tables de finales **Syzygy** (via une sonde
   Fathom intégrée).
 - Gestion du temps souple/stricte avec prise en charge de `movestogo`.
-- Suite d'autotests intégrale (331 vérifications, 344 avec assertions) ; le
+- Suite d'autotests intégrale (332 vérifications, 345 avec assertions) ; le
   compteur réussite/échec produit un code de sortie non nul en cas d'échec :
   perft 1-5, Zobrist, coups empaquetés,
   validation FEN, recherche, répétition, SEE, clés Polyglot, durcissement du

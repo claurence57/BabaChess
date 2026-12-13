@@ -4,8 +4,9 @@ Ce document décrit les composants de BabaChess liés aux finales : les
 **tablebases Syzygy** de `BBChess.Syzygy` (bindings sur la bibliothèque C
 **Fathom**), l'**évaluation statique des échanges** (SEE) de `BBChess.See`, et
 le **scaling d'évaluation par phase** de `BBChess.Eval`. Il explique les
-principes retenus, pas chaque fonction. BB est le moteur bitboard (`src/`) ;
-MB (`src/`) ne sert ici que de référence.
+principes retenus, pas chaque fonction. BB est le moteur bitboard (`src/`) ; MB,
+le moteur mailbox d'AdaChess, a quitté le dépôt au fork et ne sert ici que de
+référence de comportement.
 
 ## 1. Pourquoi des tablebases
 
@@ -42,8 +43,8 @@ table utilisable n'est trouvée ; dans ce cas `Largest = 0` et `Enabled = False`
 
 ### 2.2 Où et comment la sonde est appelée
 
-La sonde est au début de `Negamax` (`bbchess-search.adb`), après la détection
-de répétition. Elle n'est tentée que si `BBChess.Syzygy.Enabled` et
+La sonde est au début de `Negamax` (sous-unité `bbchess-search-negamax.adb`),
+après la détection de répétition. Elle n'est tentée que si `BBChess.Syzygy.Enabled` et
 `Popcount (Occupancy (Position)) <= BBChess.Syzygy.Largest` (garde de matériel).
 Le code WDL est ensuite converti : `4` (TB_WIN) devient
 `BBChess.Syzygy.TB_Win - Ply` ; `0` (TB_LOSS) devient
@@ -89,10 +90,15 @@ sequenceDiagram
 Ces limites sont volontaires, documentées dans `DEVELOPMENT.md` § 14 et dans les
 en-têtes du binding. À ne pas présenter comme des fonctionnalités.
 
-- **WDL uniquement, pas de DTZ.** BB ne sonde jamais la distance à la
-  conversion : `tb_probe_root` n'est pas appelé. Dans une finale gagnée, le
-  moteur peut donc « tourner » sans progresser et laisser une nulle par la règle
-  des 50 coups. Ajouter une sonde DTZ au root est identifié mais non fait.
+- **WDL dans la recherche, DTZ au root seulement sur demande.** La recherche ne
+  sonde jamais la distance à la conversion : dans une finale gagnée, le moteur
+  peut donc « tourner » sans progresser et laisser filer une nulle par la règle
+  des 50 coups. Une sonde DTZ au root **existe** (`tb_probe_root` via
+  `Probe_Root`) mais elle est **désactivée par défaut** (`S_Syzygy_Root = 0`) ;
+  activée, elle ne se déclenche que dans la zone des 50 coups
+  (`Halfmove >= S_Syzygy_Root_Min_Hm`, 80 par défaut) et avec au plus
+  `S_Syzygy_Root_Max_Pieces` pièces (7), et joue alors le coup DTZ optimal à la
+  place de celui de la recherche.
 - **Aucun droit de roque.** `Probe_WDL` refuse la position dès qu'un des quatre
   droits subsiste (`-1`) : les tables WDL ne les décrivent pas.
 - **Halfmove ignoré.** `Probe_WDL` envoie toujours `Rule50 => 0` ; respecter
@@ -143,11 +149,12 @@ derrière la destination) sont traités à part.
 
 ### 5.2 Usages et vérification
 
-SEE sert à deux endroits de `bbchess-search.adb`, pour **élaguer ou prouver**,
+SEE sert à deux endroits de la recherche (`bbchess-search-quiescence.adb` et
+`bbchess-search-negamax.adb`), pour **élaguer ou prouver**,
 jamais comme évaluation. D'abord la **quiescence** : une capture dont le SEE est
 négatif est ignorée (sauf promotion et évasion sous échec) ; l'élagage delta
 s'y ajoute. Ensuite **ProbCut** : un coup tactique n'est essayé que si son SEE
-atteint `ProbCut_Margin`. Un ancien tri par SEE a été retiré (environ 13 % de
+atteint `S_Probcut_Margin`. Un ancien tri par SEE a été retiré (environ 13 % de
 knps en moins, `DEVELOPMENT.md` § 9.3). Le self-test couvre : pièce non défendue
 (+500), échange égal (0), cavalier contre pion défendu (-220), défenseur cloué
 ignoré (+900), prise en passant (+100).
@@ -206,29 +213,12 @@ s'éteint quand la phase monte. La **sécurité du roi** est à l'inverse un ter
 d'ouverture : `P_KS_LO` et `P_KS_HI` (20/20 par défaut) définissent son seuil
 strict ou sa rampe linéaire de phase.
 
-### 6.3 Diagramme du scaling
+### 6.3 Où lire le détail
 
-```mermaid
-flowchart LR
-    A["Position"] --> B["Game_Phase : matériel restant"]
-    B --> C["Phase (0 = finale, 100 = ouverture)"]
-    A --> D["Positional_Score (White)"]
-    A --> E["Positional_Score (Black)"]
-    D --> H["Diff (Opening, End_Game)"]
-    E --> H
-    C --> I["Blend : interpolation linéaire"]
-    H --> I
-    I --> J["Score = Opening x Phase + End_Game x (100 - Phase), / 100"]
-    J --> K["Static, puis Evaluate (+ tempo)"]
-    subgraph "Termes purement finale (End_Game)"
-        M["King_End_PST : roi actif et central"]
-        N["Passed_Pawn_Endgame : pions passés décisifs"]
-        O["Bishop_Pair_Endgame, Rook_*_Endgame"]
-    end
-    M --> H
-    N --> H
-    O --> H
-```
+Le mécanisme complet — `Game_Phase`, `Blend`, la liste des termes interpolés et
+la vérification de symétrie — est décrit dans [evaluation-fr.md](evaluation-fr.md)
+(§3 et §6). Cette page n'en retient que ce qui concerne les finales : les
+constantes `_Eg`, la correction `King_End_PST` et le seuil de sécurité du roi.
 
 ## 7. En résumé
 

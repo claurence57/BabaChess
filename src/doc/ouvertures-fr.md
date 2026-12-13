@@ -42,6 +42,33 @@ L'encodage du coup tient sur 16 bits, dans `Decode` :
 Le champ `weight` sert de probabilité relative lors du choix : un coup joué
 souvent dans la base pèse plus qu'un coup rare. BB ignore les octets `learn`.
 
+### L'encodage du coup, en binaire
+
+Les deux octets du champ `move` tiennent un coup complet sur 16 bits, sans
+information de pièce — le format ne dit jamais *quelle* pièce bouge, c'est la
+position qui le détermine :
+
+```text
+bit  15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0
+    ┌──────────────┬────────────────┬────────────────┐
+    │  promotion   │   case départ  │   case arrivée │
+    │  (3 bits)    │   (6 bits)     │   (6 bits)     │
+    └──────────────┴────────────────┴────────────────┘
+      0 = aucune        0 = a1           0 = a1
+      1 = cavalier      …                …
+      2 = fou          63 = h8          63 = h8
+      3 = tour
+      4 = dame
+
+  raw = promo × 4096 + from × 64 + to
+  from = (raw / 64) mod 64      to = raw mod 64      promo = (raw / 4096) mod 8
+```
+
+Ce sont exactement les formules de `Decode`. L'absence de champ « pièce »
+explique aussi pourquoi une entrée peut désigner un coup impossible dans la
+position courante : seul un contrôle de légalité final protège le moteur (voir
+plus bas).
+
 ## La clé de Zobrist Polyglot
 
 Pour retrouver une position dans le livre, il ne suffit pas de calculer une clé
@@ -228,14 +255,51 @@ maîtres) ; `lichess-201301-202303-2800+.bin.zst` et
 est compatible avec la GPLv3 du projet. Le `.bin` n'est jamais commité : `.gitignore`
 exclut `books/*`.
 
+## Le livre compilé dans l'exécutable
+
+Le livre est aussi **compilé dans le binaire** : le moteur ne peut plus se
+retrouver sans livre. `Load_Default_Book` essaie les six emplacements
+conventionnels, puis bascule sur la table intégrée.
+
+```mermaid
+flowchart TD
+    A["Démarrage (mode de jeu)"] --> B{"Book_Loaded ?"}
+    B -- oui --> Z["Livre déjà ouvert : --book ou BookFile"]
+    B -- non --> C["Six emplacements conventionnels"]
+    C --> D{"fichier lisible ?"}
+    D -- oui --> E["Open_Book (fichier)"]
+    D -- non --> F["Use_Embedded_Book"]
+    F --> G["BBChess.Embedded_Book<br/>unité générée"]
+    E --> H["Un seul code de sondage :<br/>recherche binaire sur la clé"]
+    G --> H
+```
+
+- `BBChess.Embedded_Book` est une **unité générée**
+  (`scripts/gen_embedded_book.py books/book.bin`) : les entrées y sont stockées
+  **déjà analysées** (clé, coup, poids) plutôt qu'en octets bruts, si bien que
+  `BBChess.Polyglot` fait la même recherche binaire sur les deux livres, sans
+  second analyseur à maintenir.
+- L'unité porte en en-tête la taille, le nombre d'entrées et l'empreinte SHA-256
+  du fichier source ; la CI vérifie que l'unité correspond à son empreinte
+  déclarée (`gen_embedded_book.py --verify-unit`).
+- **Piège corrigé** : un tirage pondéré doit **réamorcer** son générateur quand
+  on bascule sur la table intégrée, sinon le générateur reste dans son état
+  d'élaboration et l'application rejoue le même premier coup à chaque processus.
+  Le self-test l'interdit désormais : vingt tirages doivent contenir au moins
+  deux coups distincts.
+- Conséquence pratique : un binaire copié seul, sans `books/`, joue quand même
+  les ouvertures ; et un fichier déposé dans l'un des six emplacements reprend
+  la priorité sur la table intégrée.
+
 ## Vérification du book
 
 Le livre n'est pas chargé par `--selftest`, `--bench` ni `--eval-fens` : ces modes
-retournent avant `Load_Default_Book`. BB vérifie donc la partie réellement
-faillible de façon isolée, la **clé Zobrist**, et la confronte à des valeurs de
-référence.
+retournent avant `Load_Default_Book`. La clé Zobrist est donc confrontée à des
+valeurs de référence, et la table intégrée est exercée pour ce qu'elle est — une
+donnée compilée (`BBChess.Self_Tests.Tables`) : non vide, triée par clé, vingt
+tirages tous légaux et **pas tous identiques**.
 
-`BBChess.Self_Tests.Run` contient un bloc dédié qui charge une FEN, appelle
+`BBChess.Self_Tests.Tables` contient un bloc dédié qui charge une FEN, appelle
 `Polyglot_Key` et compare le résultat à des constantes produites par
 l'implémentation de référence (`python-chess`) :
 
@@ -256,11 +320,12 @@ capturable » est le plus révélateur : il ne diffère de l'autre position que
 par l'absence du pion capable de capturer, ce qui isole exactement la règle
 conditionnelle.
 
-La lecture du `.bin` et le sondage pondéré ne sont pas exercés par ce test, car
-le livre n'est volontairement pas chargé dans les modes hors partie. La
-validation du format repose sur la conformité binaire (16 octets, gros-boutiste)
-et sur le test croisé de la clé, qui garantit que le moteur retrouve les bonnes
-entrées dans un livre réel.
+La lecture d'un `.bin` est durcie par des cas explicites : fichier absent, vide,
+tronqué, de taille invalide — chacun rejeté avec un statut précis —, puis un
+petit livre valide chargé et sondé. Aucun ne plante, aucun ne rend de coup
+illégal. Ce qui reste hors de portée du banc, c'est la **conformité au format**
+d'un gros livre réel : elle ne se vérifie que par le test croisé de la clé et par
+des parties jouées.
 
 ## Références
 

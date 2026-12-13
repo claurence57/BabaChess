@@ -42,6 +42,31 @@ The `weight` field serves as a relative probability during the choice: a move
 played often in the base weighs more than a rare one. BB ignores the `learn`
 bytes.
 
+### The move encoding, in binary
+
+The two bytes of the `move` field hold a whole move in 16 bits, with no piece
+information — the format never says *which* piece moves, the position decides:
+
+```text
+bit  15 14 13 12 11 10  9  8  7  6  5  4  3  2  1  0
+    ┌─────────────┬────────────────┬────────────────┐
+    │  promotion  │  from square   │   to square    │
+    │  (3 bits)   │   (6 bits)     │   (6 bits)     │
+    └─────────────┴────────────────┴────────────────┘
+      0 = none          0 = a1           0 = a1
+      1 = knight        …                …
+      2 = bishop        63 = h8          63 = h8
+      3 = rook
+      4 = queen
+
+  raw = promo × 4096 + from × 64 + to
+  from = (raw / 64) mod 64      to = raw mod 64      promo = (raw / 4096) mod 8
+```
+
+Those are exactly the formulas of `Decode`. The missing "piece" field also
+explains why an entry may designate an impossible move in the current position:
+only a final legality check protects the engine (see below).
+
 ## The Polyglot Zobrist key
 
 To find a position in the book, it is not enough to compute any Zobrist key: you
@@ -225,14 +250,49 @@ default file is `lichess-201301-202303-gm2600.bin.zst` (grandmaster games);
 is compatible with the project's GPLv3. The `.bin` is never committed:
 `.gitignore` excludes `books/*`.
 
+## The book compiled into the executable
+
+The book is also **compiled into the binary**: the engine can no longer end up
+without one. `Load_Default_Book` tries the six conventional locations, then falls
+back to the built-in table.
+
+```mermaid
+flowchart TD
+    A["Start-up (playing mode)"] --> B{"Book_Loaded ?"}
+    B -- yes --> Z["Book already open: --book or BookFile"]
+    B -- no --> C["Six conventional locations"]
+    C --> D{"readable file ?"}
+    D -- yes --> E["Open_Book (file)"]
+    D -- no --> F["Use_Embedded_Book"]
+    F --> G["BBChess.Embedded_Book<br/>generated unit"]
+    E --> H["One probe implementation:<br/>binary search on the key"]
+    G --> H
+```
+
+- `BBChess.Embedded_Book` is a **generated unit**
+  (`scripts/gen_embedded_book.py books/book.bin`): the entries are stored **already
+  parsed** (key, move, weight) rather than as raw bytes, so `BBChess.Polyglot`
+  runs the same binary search over both books, with no second parser to maintain.
+- The unit carries the size, the entry count and the SHA-256 digest of the source
+  file in its header; CI checks that the unit matches its declared digest
+  (`gen_embedded_book.py --verify-unit`).
+- **Bug fixed**: a weighted draw must **reseed** its generator when switching to
+  the built-in table, otherwise the generator stays in its elaboration state and
+  the application replays the same first move in every process. The self-test now
+  forbids it: twenty draws must contain at least two distinct moves.
+- Practical consequence: a binary copied on its own, with no `books/`, still plays
+  openings — and a file dropped into one of the six locations takes priority over
+  the built-in table.
+
 ## Book verification
 
 The book is not loaded by `--selftest`, `--bench` or `--eval-fens`: these modes
-return before `Load_Default_Book`. BB therefore verifies the part that can
-really fail, in isolation, the **Zobrist key**, and compares it against reference
-values.
+return before `Load_Default_Book`. The Zobrist key is therefore compared against
+reference values, and the built-in table is exercised for what it is — compiled
+data (`BBChess.Self_Tests.Tables`): non-empty, sorted by key, twenty draws all
+legal and **not all identical**.
 
-`BBChess.Self_Tests.Run` contains a dedicated block that loads a FEN, calls
+`BBChess.Self_Tests.Tables` contains a dedicated block that loads a FEN, calls
 `Polyglot_Key` and compares the result against constants produced by the
 reference implementation (`python-chess`):
 
@@ -252,11 +312,11 @@ test of the "en passant not capturable" position is the most revealing: it
 differs from the other position only by the absence of the pawn able to capture,
 which isolates exactly the conditional rule.
 
-Reading the `.bin` and the weighted probe are not exercised by this test, since
-the book is deliberately not loaded in the non-playing modes. Validation of the
-format rests on binary conformance (16 bytes, big-endian) and on the cross-check
-of the key, which guarantees that the engine finds the right entries in a real
-book.
+Reading a `.bin` is hardened by explicit cases: missing, empty, truncated, invalid
+size — each rejected with a precise status — then a small valid book loaded and
+probed. None crashes, none returns an illegal move. What remains out of the
+bench's reach is the **format conformance** of a large real book: only the
+cross-check of the key and played games can establish it.
 
 ## References
 

@@ -85,6 +85,21 @@ par `King_End_PST (K_Row, K_File) - PST (King, ...)`, un écart nul en ouverture
 devenu bonus centralisateur. `Both` duplique une même valeur dans les deux
 champs (termes plats).
 
+Concrètement, chaque terme voyage sous forme de couple, et l'interpolation n'a
+lieu qu'une fois, sur la **différence** des deux camps :
+
+```text
+Tapered_Score_Type = (Opening, End_Game)
+
+  terme                  Opening    End_Game
+  paire de fous             26          57
+  tour sur la 7e             3          25
+  pion passé, rangée 6      62         162
+  roi (King_End_PST)         0        centralisation
+
+  Blend ((Op, Eg), phase) = (Op × phase + Eg × (100 − phase)) / 100
+```
+
 ## 4. Termes positionnels, calculés par couleur
 
 Le positionnel tient dans `Positional_Score`, **générique en couleur** : l'appeler
@@ -250,7 +265,8 @@ Evaluate (Start_Position) = Tempo   (Blanc au trait)
 Static (miroir) = -Static (original)
 ```
 
-`bbchess-self_tests.adb` implémente `Check_Symmetry (Fen)` : recharge la
+`bbchess-self_tests-eval.adb` (`BBChess.Self_Tests.Eval`) implémente
+`Check_Symmetry (Fen)` : recharge la
 position, construit son miroir (parcours des bitboards, `Flip_Rank` +
 `Opposite (Color)`), recalcule `Compute_Material` sur le miroir, puis
 `Assert (Static (M) = -Static (P))`. Trois FEN exercent des termes différents :
@@ -282,12 +298,16 @@ au pourcentage de blocage à 0..100. Une valeur connue hors limite lève
 `Constraint_Error` avant toute écriture ; le loader ferme alors le fichier et
 propage l'erreur au lieu de la faire passer pour un paramètre réel.
 
-Les 50 identifiants de `Param_Id` couvrent le matériel, la paire de fous, la
+Les identifiants de `Param_Id` couvrent le matériel, la paire de fous, la
 mobilité (poids d'ouverture et de finale, `P_Mobility_*` / `P_Mobility_*_Eg`),
 les tours (7ᵉ, colonnes, connectées), la structure de pions, la sécurité du roi
-et les menaces. Les bonus passés protégés ont leurs propres identifiants
-(`P_Protected_Op` / `P_Protected_Eg`, alias `Protected_Passed_Opening` /
-`Endgame`) qui pondèrent le bonus passé dans `Positional_Score`.
+et les menaces, plus un identifiant par case des tables PST et des tables de
+pions passés. `--dump-params` les liste tous : **318 scalaires aujourd'hui** —
+280 paramètres d'évaluation (dont 216 lignes de PST, `P_PST_*_rangée_colonne`) et
+38 paramètres de recherche (`S_*`). Les bonus passés protégés ont leurs propres
+identifiants (`P_Protected_Op` / `P_Protected_Eg`, alias
+`Protected_Passed_Opening` / `Endgame`) qui pondèrent le bonus passé dans
+`Positional_Score`.
 
 ## 8. Choix de conception et résultats négatifs assumés
 

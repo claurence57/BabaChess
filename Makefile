@@ -30,7 +30,7 @@
 #   * "release"/"portable" share obj/ through gprbuild: every build starts
 #     from a clean obj/ so switching modes never links stale objects.
 #   * There is no PGO target: a measured attempt was slower than the plain
-#     -O3 build (see src/doc/build-and-cpu.md), so it is not offered.
+#     -O3 build (see src/doc/build-and-cpu-fr.md), so it is not offered.
 #
 
 MAKEFLAGS += --no-print-directory

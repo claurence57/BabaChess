@@ -24,6 +24,23 @@ make info            # CPU détecté et commutateurs choisis
 make clean
 ```
 
+```mermaid
+flowchart TD
+    M["make [release|checked|portable|debug] [ARCH=…]"] --> D["détection du CPU hôte<br/>uname -m, jeu d'instructions"]
+    D --> T["BABA_TARGET<br/>x86_64 ou aarch64"]
+    D --> A["BABA_ARCH_FLAGS<br/>-march=x86-64-v3, -march=native, …"]
+    M --> G["Mode<br/>release | checked | portable | debug"]
+    G --> P["gprbuild -P babachess.gpr<br/>-XMode=… -XBABA_TARGET=… -XBABA_ARCH_FLAGS=…"]
+    T --> P
+    A --> P
+    P --> B["bin/babachess"]
+    B --> V["make test → --selftest<br/>make bench → --bench 9"]
+```
+
+`portable` n'accepte **pas** `BABA_ARCH_FLAGS` : le fichier de projet ignore cet
+externe dans ce mode, pour qu'un `make portable ARCH=v3` ne glisse jamais un jeu
+d'instructions de l'hôte dans un binaire destiné à d'autres machines.
+
 ### Pourquoi des niveaux `x86-64-vN` et non `-march=native`
 
 Le Makefile **n'utilise pas** `-march=native` par défaut. Mesures `--bench 11`
@@ -44,7 +61,7 @@ positifs. D'où le choix : détecter le meilleur niveau supporté et le passer e
 `-march`.
 
 Les jeux d'instructions ajoutés (`AVX2`, `FMA`, `LZCNT`, `ADX` en v3) **ne
-changent pas l'arbre de recherche** : `--bench 9` = **518 612 nœuds** dans tous
+changent pas l'arbre de recherche** : `--bench 9` = **467 051 nœuds** dans tous
 les cas ; c'est un levier de **vitesse**, pas de force directement.
 
 > **PGO non retenu.** Une passe `-fprofile-generate`/`-fprofile-use` a été
@@ -66,7 +83,7 @@ les cas ; c'est un levier de **vitesse**, pas de force directement.
 > | `-fno-lto` **+ PGO** | 0,266 | 0,575 | 1,138 |
 >
 > Soit **+3 à +12 %** de temps selon la profondeur ; nœuds **identiques**
-> (`--selftest` 145/145). `-O3 -gnatN` est déjà agressif pour ce code et le PGO
+> (`--selftest` 145/145, le total d'alors). `-O3 -gnatN` est déjà agressif pour ce code et le PGO
 > dégrade l'agencement des blocs, donc **PGO reste écarté** : ce n'est pas un
 > problème de métrologie mais un vrai recul sur cette base.
 
@@ -120,7 +137,11 @@ un commutateur ISA de l'hôte dans un binaire destiné à d'autres machines.
   compile pour la **base de la famille de cible**, écrite `-march=x86-64` (GCC
   n'a pas de `-march=generic` : « generic » n'est qu'un CPU pour `-mtune`, et
   `-mtune=generic` est déjà le défaut). Tourne sur **tout x86-64**, avec le
-  repli logiciel PEXT de `bbchess-bits.c` (≈ 25 % plus lent) ; c'est le mode à
+  repli logiciel PEXT de `bbchess-bits.c`. Sur un CPU où `PEXT` est une
+  instruction bon marché (Intel Haswell et suivants, AMD Zen 3 et suivants), ce
+  repli coûte ≈ 25 % de vitesse ; sur un **Zen 1/Zen 2**, où `PEXT` est microcodé,
+  l'écart disparaît (mesure et raisonnement dans
+  [bitboards-fr.md](bitboards-fr.md) §8). C'est de toute façon le mode à
   distribuer pour un CPU ancien. Sur AArch64, ce même mode compile en
   `-march=armv8-a`.
   La vérification est mécanique : `objdump -d bin/babachess | grep -E
@@ -158,7 +179,7 @@ augmente. Détail complet dans `DEVELOPMENT.md` (§25, §30-31, §33, §36-37, �
 | 3 (§31) | chemin roi d'abord (movegen), SEE bitboard-only, éval | −12,2 % instructions |
 | 4 (§33) | prefetch TT, sécurité roi/pions bitboard, hoists | −6,9 % instructions (×1,08) |
 | 5 (§36) | suppression du tableau `Tac`, `Move_Piece` fusionné, `-flto` | −3,1 % instructions, −3,9 % cycles |
-| 6 (§37) | entrée de TT 32 → 24 octets | −2,3 % cycles (×1,02) |
+| 6 (§37) | entrée de TT 32 → 24 octets (16 aujourd'hui : `Data` + `Key_Xor`) | −2,3 % cycles (×1,02) |
 | 7 (§46) | `Poll_Time` scindé, test d'échec évité, `Suppress_Initialization` | −0,81 % instructions, −1,47 % cycles |
 
 **Cumul** : ≈ **×2,3** de vitesse (`--bench 11` : ~1 360 → ~3 170 knps ; bench 9

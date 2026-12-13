@@ -84,6 +84,21 @@ separately for opening and endgame; the king is corrected in the endgame by
 opening that becomes a centralising bonus. `Both` duplicates a single value in
 both fields (flat terms).
 
+Concretely, every term travels as a pair, and the interpolation happens once,
+on the **difference** between the two sides:
+
+```text
+Tapered_Score_Type = (Opening, End_Game)
+
+  term                   Opening    End_Game
+  bishop pair               26          57
+  rook on the 7th            3          25
+  passed pawn, rank 6       62         162
+  king (King_End_PST)        0       centralisation
+
+  Blend ((Op, Eg), phase) = (Op × phase + Eg × (100 − phase)) / 100
+```
+
 ## 4. Positional terms, computed per colour
 
 The positional evaluation sits in `Positional_Score`, **generic over colour**:
@@ -248,7 +263,8 @@ Evaluate (Start_Position) = Tempo   (White to move)
 Static (mirror) = -Static (original)
 ```
 
-`bbchess-self_tests.adb` implements `Check_Symmetry (Fen)`: it reloads the
+`bbchess-self_tests-eval.adb` (`BBChess.Self_Tests.Eval`) implements
+`Check_Symmetry (Fen)`: it reloads the
 position, builds its mirror (traversal of the bitboards, `Flip_Rank` +
 `Opposite (Color)`), recomputes `Compute_Material` on the mirror, then
 `Assert (Static (M) = -Static (P))`. Three FENs exercise different terms:
@@ -279,9 +295,12 @@ remain non-negative), switches to 0..1, and phases/blocking percentage to 0..100
 A known out-of-range value raises `Constraint_Error` before any write; the loader
 closes the file and propagates the error instead of treating it as a real parameter.
 
-The 50 identifiers of `Param_Id` cover the material, the bishop pair, mobility
+The identifiers of `Param_Id` cover the material, the bishop pair, mobility
 (opening and endgame weights, `P_Mobility_*` / `P_Mobility_*_Eg`), the rooks
-(7th, files, connected), the pawn structure, king safety and threats. The
+(7th, files, connected), the pawn structure, king safety and threats, plus one
+identifier per cell of the PST and passed-pawn tables. `--dump-params` lists the
+whole set: **318 scalars today** — 280 evaluation parameters (216 of which are
+PST rows, `P_PST_*_row_col`) and 38 search parameters (`S_*`). The
 protected passed bonuses have their own identifiers (`P_Protected_Op` /
 `P_Protected_Eg`, alias `Protected_Passed_Opening` / `Endgame`) that weight the
 passed bonus in `Positional_Score`.

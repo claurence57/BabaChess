@@ -4,8 +4,9 @@ This document describes the BabaChess components related to endgames: the
 **Syzygy tablebases** of `BBChess.Syzygy` (bindings to the **Fathom** C
 library), the **static exchange evaluation** (SEE) of `BBChess.See`, and the
 **phase-based evaluation scaling** of `BBChess.Eval`. It explains the retained
-principles, not every function. BB is the bitboard engine (`src/`); MB (`src/`)
-serves here only as a reference.
+principles, not every function. BB is the bitboard engine (`src/`); MB, AdaChess's
+mailbox engine, left the repository at the fork and serves here only as a
+behavioural reference.
 
 ## 1. Why tablebases
 
@@ -41,8 +42,8 @@ converts the `Position` into Fathom bitboards (`Color_Board`, `Piece_Board`,
 
 ### 2.2 Where and how the probe is called
 
-The probe is at the start of `Negamax` (`bbchess-search.adb`), after repetition
-detection. It is only attempted if `BBChess.Syzygy.Enabled` and
+The probe is at the start of `Negamax` (subunit `bbchess-search-negamax.adb`),
+after repetition detection. It is only attempted if `BBChess.Syzygy.Enabled` and
 `Popcount (Occupancy (Position)) <= BBChess.Syzygy.Largest` (material guard). The
 WDL code is then converted: `4` (TB_WIN) becomes `BBChess.Syzygy.TB_Win - Ply`;
 `0` (TB_LOSS) becomes `-(BBChess.Syzygy.TB_Win - Ply)`; `1 | 2 | 3` (draw /
@@ -87,10 +88,14 @@ sequenceDiagram
 These limits are deliberate, documented in `DEVELOPMENT.md` § 14 and in the
 binding headers. They are not to be presented as features.
 
-- **WDL only, no DTZ.** BB never probes the distance to conversion:
-  `tb_probe_root` is not called. In a won endgame, the engine may therefore
-  "spin" without progressing and let a draw slip away through the 50-move rule.
-  Adding a DTZ probe at the root is identified but not done.
+- **WDL in the search, DTZ at the root only on request.** The search never
+  probes the distance to conversion: in a won endgame, the engine may therefore
+  "spin" without progressing and let a draw slip away through the 50-move rule. A
+  DTZ probe at the root **does exist** (`tb_probe_root` through `Probe_Root`) but
+  is **off by default** (`S_Syzygy_Root = 0`); when enabled it only fires inside
+  the 50-move zone (`Halfmove >= S_Syzygy_Root_Min_Hm`, 80 by default) with at most
+  `S_Syzygy_Root_Max_Pieces` pieces (7), and then plays the DTZ-optimal move
+  instead of the search's.
 - **No castling rights.** `Probe_WDL` rejects the position as soon as one of the
   four rights remains (`-1`): the WDL tables do not describe them.
 - **Halfmove ignored.** `Probe_WDL` always sends `Rule50 => 0`; respecting the
@@ -139,11 +144,12 @@ handled separately.
 
 ### 5.2 Uses and verification
 
-SEE is used in two places in `bbchess-search.adb`, to **prune or prove**, never
+SEE is used in two places in the search (`bbchess-search-quiescence.adb` and
+`bbchess-search-negamax.adb`), to **prune or prove**, never
 as an evaluation. First the **quiescence**: a capture whose SEE is negative is
 skipped (except promotions and evasions out of check); delta pruning is added
 there. Then **ProbCut**: a tactical move is only tried if its SEE reaches
-`ProbCut_Margin`. An old SEE-based ordering was removed (about 13% fewer knps,
+`S_Probcut_Margin`. An old SEE-based ordering was removed (about 13% fewer knps,
 `DEVELOPMENT.md` § 9.3). The self-test covers: undefended piece (+500), equal
 exchange (0), knight against defended pawn (-220), pinned defender ignored
 (+900), en passant capture (+100).
@@ -202,29 +208,12 @@ the king toward the centre in the endgame; carried only by `End_Game`, it fades
 as the phase rises. **King safety** is conversely an opening term: `P_KS_LO` and
 `P_KS_HI` (20/20 by default) control its hard threshold or linear phase ramp.
 
-### 6.3 Scaling diagram
+### 6.3 Where to read the detail
 
-```mermaid
-flowchart LR
-    A["Position"] --> B["Game_Phase: remaining material"]
-    B --> C["Phase (0 = endgame, 100 = opening)"]
-    A --> D["Positional_Score (White)"]
-    A --> E["Positional_Score (Black)"]
-    D --> H["Diff (Opening, End_Game)"]
-    E --> H
-    C --> I["Blend: linear interpolation"]
-    H --> I
-    I --> J["Score = Opening x Phase + End_Game x (100 - Phase), / 100"]
-    J --> K["Static, then Evaluate (+ tempo)"]
-    subgraph "Purely endgame terms (End_Game)"
-        M["King_End_PST: active and central king"]
-        N["Passed_Pawn_Endgame: decisive passed pawns"]
-        O["Bishop_Pair_Endgame, Rook_*_Endgame"]
-    end
-    M --> H
-    N --> H
-    O --> H
-```
+The full mechanism — `Game_Phase`, `Blend`, the list of interpolated terms and
+the symmetry check — is described in [evaluation-en.md](evaluation-en.md) (§3 and
+§6). This page keeps only what concerns the endgame: the `_Eg` constants, the
+`King_End_PST` correction and the king-safety threshold.
 
 ## 7. In summary
 

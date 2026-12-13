@@ -1,10 +1,28 @@
 # BabaChess Search
 
-This document describes the search algorithms of the **BabaChess** engine (unit
-`BBChess.Search`, files `src/bbchess-search.ads` and `bbchess-search.adb`).
-It explains the principles and the design choices, not the code line by line,
-and keeps track of the techniques **kept**, **removed** and **under test**, in
-line with `DEVELOPMENT.md`.
+This document describes the search algorithms of the **BabaChess** engine. It
+explains the principles and the design choices, not the code line by line, and
+keeps track of the techniques **kept**, **removed** and **under test**, in line
+with `DEVELOPMENT.md`.
+
+The code is split so that no file carries the whole algorithm: `BBChess.Search`
+(`bbchess-search.ads`) is the interface and the shared context, the algorithm
+proper lives in **subunits** (`separate` bodies, no spec, full access to the
+parent's private state), and the parts that own their own state are **child
+packages**:
+
+```text
+bbchess-search.ads / .adb      interface, search context, Poll_Time, params
+├── iterative-search.adb      the depth loop and aspiration windows
+├── root-search.adb           the root move loop, MultiPV
+├── negamax.adb               the recursive core
+├── quiescence.adb            captures and evasions at the horizon
+├── poll-time.adb / poll-time-slow.adb   the clock and node polls
+├── search-tt.adb/.ads        BBChess.Search.TT : the table, its encoding,
+│                             its replacement policy (own state)
+├── search-pv.adb/.ads        BBChess.Search.PV : triangular PV walk
+└── search-report.adb/.ads    BBChess.Search.Report : the UCI info lines
+```
 
 The search is a **negamax alpha-beta** with iterative deepening,
 transposition table, PVS, quiescence and a set of modern pruning techniques. The
@@ -134,8 +152,20 @@ pay for hashing.
 ### Entry and buckets
 
 Each `TT_Entry` is 16 bytes: a 64-bit payload `Data` and a self-verifying key
-`Key_Xor = key xor Data`. `Data` packs **Move 23 | Score 16 | Depth 8 | Bound 2
-| Age 15**; `Depth = 255` marks an empty slot. The table is **allocated at run
+`Key_Xor = key xor Data`.
+
+```text
+TT_Entry: 16 bytes, two 64-bit words, both atomic
+
+  bit   63          49 48 47 46        39 38             23 22                    0
+      ┌───────────────┬─────┬─────────────┬─────────────────┬──────────────────────┐
+Data  │ Age  (15 b)   │ B 2 │ Depth (8 b) │ Score  (16 b)   │ Move  (23 b)         │
+      └───────────────┴─────┴─────────────┴─────────────────┴──────────────────────┘
+Key_Xor  Zobrist key xor Data  →  the entry is valid only if Key_Xor xor Data = key
+```
+
+So `Data` packs **Move 23 | Score 16 | Depth 8 | Bound 2 | Age 15**;
+`Depth = 255` marks an empty slot. The table is **allocated at run
 time** (UCI option `Hash`, 64 MiB by default, 1 to 1024 MiB) with a power-of-two
 entry count; both words are read and written atomically, so an entry is accepted
 only when `Key_Xor xor Data` gives back the position key — two concurrent writes
@@ -152,8 +182,8 @@ infinitely less than any entry. An `Exact` (principal-variation) entry is worth
 write happens if the key matches or if the new entry is worth at least the old
 one (`S_Tt_Replace = 1`, the default; `0` restores the old **depth-preferred**
 rule "deepest wins, stale first").
-`TT_Generation` is incremented at each `Best_Move`, so an entry from a
-previous search gives way before a fresh entry.
+`New_Search` increments the generation on every new search, so an entry from a
+previous search gives way before a fresh one.
 
 The table **is not cleared between moves** ("Phase A"), only on
 `Reset_Search`: the engine reuses nodes seen earlier in the game.

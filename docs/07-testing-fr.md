@@ -14,7 +14,9 @@ parcourant tous les coups légaux jusqu'à une profondeur fixée, généralement
 ou six depuis la position initiale. Ses valeurs publiées (20, 400, 8 902, 197 281
 et 4 865 609 aux profondeurs 1 à 5) font office d'oracle externe, et un compte
 faux est un bug de règles (légalité, roque, prise en passant, promotion), jamais
-une amélioration de force.
+une amélioration de force. La définition complète, un exemple qu'on peut compter
+à la main, les six positions de référence et la lecture d'une divergence sont
+dans [src/doc/outils-et-tests-fr.md](../src/doc/outils-et-tests-fr.md).
 
 Autour du perft se trouve une batterie interne : primitives bitboard, hachage
 Zobrist, allers-retours de coups empaquetés, validation FEN, cohérence de la

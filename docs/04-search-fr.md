@@ -192,8 +192,10 @@ ajustables via `--params`.
 ## Voir aussi
 
 - `src/doc/recherche-fr.md` : la documentation de référence de la recherche.
-- Code : `src/bbchess-search.adb` et `src/bbchess-search.ads` (négamax, PVS,
-  ordonnancement, élagages, Lazy SMP), `src/bbchess-see.adb` (échange statique).
+- Code : `src/bbchess-search.ads` et `src/bbchess-search.adb` (interface, contexte,
+  sondes), les sous-unités `bbchess-search-*.adb` (itération, racine, négamax,
+  quiescence) et les enfants `Search.TT` / `Search.PV` / `Search.Report` ;
+  `src/bbchess-see.adb` (échange statique).
 - `src/doc/bitboards-fr.md` : clé de Zobrist, base de la table de transposition.
 - `src/doc/evaluation-fr.md` : l'évaluation appelée aux feuilles.
 - `src/doc/finales-fr.md` : le sondage WDL Syzygy, qui court-circuite la recherche.

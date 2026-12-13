@@ -1,10 +1,28 @@
 # Recherche BabaChess
 
-Ce document décrit les algorithmes de recherche du moteur **BabaChess** (unité
-`BBChess.Search`, fichiers `src/bbchess-search.ads` et `bbchess-search.adb`).
-Il explique les principes et les choix de conception, pas le code ligne à ligne,
-et garde la trace des techniques **gardées**, **retirées** et **à l'essai**, en
+Ce document décrit les algorithmes de recherche du moteur **BabaChess**. Il
+explique les principes et les choix de conception, pas le code ligne à ligne, et
+garde la trace des techniques **gardées**, **retirées** et **à l'essai**, en
 cohérence avec `DEVELOPMENT.md`.
+
+Le code est découpé pour qu'aucun fichier ne porte tout l'algorithme :
+`BBChess.Search` (`bbchess-search.ads`) est l'interface et le contexte partagé,
+l'algorithme vit dans des **sous-unités** (`separate`, sans spec, avec accès
+complet à l'état privé du parent), et les parties qui possèdent leur propre état
+sont des **paquets enfants** :
+
+```text
+bbchess-search.ads / .adb      interface, contexte de recherche, Poll_Time, paramètres
+├── iterative-search.adb      la boucle de profondeur et les fenêtres d'aspiration
+├── root-search.adb           la boucle des coups racine, MultiPV
+├── negamax.adb               le cœur récursif
+├── quiescence.adb            captures et évasions à l'horizon
+├── poll-time.adb / poll-time-slow.adb   les sondes d'horloge et de nœuds
+├── search-tt.adb/.ads        BBChess.Search.TT : la table, son encodage,
+│                             sa politique de remplacement (état propre)
+├── search-pv.adb/.ads        BBChess.Search.PV : parcours de la variante triangulaire
+└── search-report.adb/.ads    BBChess.Search.Report : les lignes UCI info
+```
 
 La recherche est un **négamax alpha-bêta** avec approfondissement itératif,
 table de transposition, PVS, quiescence et un ensemble d'élagages modernes. Les
@@ -134,8 +152,20 @@ paie pas le hachage.
 ### Entrée et buckets
 
 Chaque `TT_Entry` fait 16 octets : une charge utile `Data` de 64 bits et une clé
-d'auto-vérification `Key_Xor = clé xor Data`. `Data` empile **Move 23 | Score 16
-| Depth 8 | Bound 2 | Age 15** ; `Depth = 255` marque un emplacement vide. La
+d'auto-vérification `Key_Xor = clé xor Data`.
+
+```text
+TT_Entry : 16 octets, deux mots de 64 bits, tous deux atomiques
+
+  bit   63          49 48 47 46        39 38             23 22                    0
+      ┌───────────────┬─────┬─────────────┬─────────────────┬──────────────────────┐
+Data  │ Age  (15 b)   │ B 2 │ Depth (8 b) │ Score  (16 b)   │ Move  (23 b)         │
+      └───────────────┴─────┴─────────────┴─────────────────┴──────────────────────┘
+Key_Xor  clé Zobrist xor Data  →  l'entrée n'est valide que si Key_Xor xor Data = clé
+```
+
+`Data` empile donc **Move 23 | Score 16 | Depth 8 | Bound 2 | Age 15** ;
+`Depth = 255` marque un emplacement vide. La
 table est **allouée à l'exécution** (option UCI `Hash`, 64 Mio par défaut, 1 à
 1024 Mio) en un nombre d'entrées puissance de deux ; les deux mots sont lus et
 écrits de façon atomique, si bien qu'une entrée n'est acceptée que si
@@ -153,8 +183,8 @@ perd `S_Tt_Age_Penalty = 24`, ce qui la fait céder avant toute entrée fraîche
 L'écriture a lieu si la clé correspond ou si la nouvelle entrée vaut au moins
 l'ancienne (`S_Tt_Replace = 1`, défaut ; `0` rétablit l'ancienne règle
 **depth-preferred** « la plus profonde gagne, les périmées d'abord »).
-`TT_Generation` est incrémentée à chaque `Best_Move`, donc une entrée d'une
-recherche précédente cède la place avant une entrée fraîche.
+`New_Search` incrémente la génération à chaque nouvelle recherche, donc une
+entrée d'une recherche précédente cède la place avant une entrée fraîche.
 
 La table **n'est pas vidée entre les coups** (« Phase A »), seulement sur
 `Reset_Search` : le moteur réutilise les nœuds vus plus tôt dans la partie.

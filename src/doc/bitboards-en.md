@@ -25,6 +25,33 @@ A square's index is `Rank * 8 + File`, with the following convention
 - `bit 0` = **a1**, `bit 63` = **h8**.
 - Increasing the index goes north: `+8` per rank, `+1` per file.
 
+```text
+          file A   B   C   D   E   F   G   H
+rank 8  ┌────┬────┬────┬────┬────┬────┬────┬────┐
+    56  │ 56 │ 57 │ 58 │ 59 │ 60 │ 61 │ 62 │ 63 │   rank 8 (Black)
+        ├────┼────┼────┼────┼────┼────┼────┼────┤
+    48  │ 48 │ 49 │ 50 │ 51 │ 52 │ 53 │ 54 │ 55 │   rank 7
+        ├────┼────┼────┼────┼────┼────┼────┼────┤
+    40  │ 40 │ 41 │ 42 │ 43 │ 44 │ 45 │ 46 │ 47 │   rank 6
+        ├────┼────┼────┼────┼────┼────┼────┼────┤
+    32  │ 32 │ 33 │ 34 │ 35 │ 36 │ 37 │ 38 │ 39 │   rank 5
+        ├────┼────┼────┼────┼────┼────┼────┼────┤
+    24  │ 24 │ 25 │ 26 │ 27 │ 28 │ 29 │ 30 │ 31 │   rank 4
+        ├────┼────┼────┼────┼────┼────┼────┼────┤
+    16  │ 16 │ 17 │ 18 │ 19 │ 20 │ 21 │ 22 │ 23 │   rank 3
+        ├────┼────┼────┼────┼────┼────┼────┼────┤
+     8  │  8 │  9 │ 10 │ 11 │ 12 │ 13 │ 14 │ 15 │   rank 2
+        ├────┼────┼────┼────┼────┼────┼────┼────┤
+     0  │  0 │  1 │  2 │  3 │  4 │  5 │  6 │  7 │   rank 1 (White)
+        └────┴────┴────┴────┴────┴────┴────┴────┘
+          a1   b1   c1   d1   e1   f1   g1   h1
+```
+
+Two practical consequences, used further down: **advancing one rank** is an
+8-bit shift (×256 northwards, ÷256 southwards) and **changing file** a 1-bit
+shift — hence the multiplications by 128 and 512 for pawn captures, which
+combine both.
+
 ```ada
 function File_Of (Square : in Square_Type) return Natural is (Square mod 8);
 function Rank_Of (Square : in Square_Type) return Natural is (Square / 8);
@@ -52,6 +79,26 @@ type Position_Type is record
    -- ... castling, en passant, counters, Zobrist, material
 end record;
 ```
+
+An overview of the structure as it sits in memory:
+
+```text
+Position_Type
+├── Board : Board_State                       (private)
+│   ├── Pieces    : 12 × Bitboard             White_Pawn, …, Black_King
+│   ├── Color_Occ :  2 × Bitboard             White and Black occupancy
+│   ├── All_Occ   :      Bitboard             union of the two (occupied squares)
+│   └── Squares   : 64 × Piece_Type           which piece sits on which square
+├── Side       : Color_Type                   side to move
+├── Castle     : Castle_Rights_Type           one Boolean per side and wing
+├── En_Passant : En_Passant_Type              capture square or Ep_None
+└── Derived    : Derived_State                Zobrist key, material + PST, clocks
+```
+
+`Pieces` answers "where are White's rooks?" with one `and`; `Squares` answers
+"what is on e4?" with one indexed read. Both are maintained together by
+`Put_Piece` / `Remove_Piece` / `Move_Piece`, so updating only one of them is
+impossible — that is the invariant the self tests check.
 
 `Piece_Type` (in `bbchess-pieces.ads`) is ordered so that each colour occupies
 a contiguous block of six values, `White_Pawn .. White_King` then
@@ -265,6 +312,11 @@ independent oracle (`DEVELOPMENT.md` §2 and §4). The project's golden rule:
 **any change to movegen, search or evaluation must keep `--selftest` green
 and the perft counts unchanged.**
 
+To go beyond the four positions above (the six reference positions, depth 6,
+subtree diagnosis), see [outils-et-tests-en.md](outils-et-tests-en.md):
+`--perft FEN DEPTH` counts a single position, `scripts/perft_suite.sh --deep`
+replays the full suite, and `--selftest` is the short form run on every commit.
+
 ## 8. The two build modes
 
 **`release`** compiles Ada and C with `-O3 -mpopcnt -mbmi -mbmi2`. `Pext`,
@@ -287,11 +339,20 @@ same (same bijection, same index). The tables built at elaboration
 are bit-for-bit identical, and move generation does not know the
 build mode.
 
-This is measured in `DEVELOPMENT.md` §16: `--bench 9` gives **the same tree**
-(780 851 nodes) in both modes, only the throughput changes (about
-1.46 M knps in `release` versus 1.07 M in `portable`, about 27% slower).
-`--selftest` stays green, perft 1 to 5 unchanged. Note: the two
-modes share `obj/`, so do not mix builds in one tree.
+This is measured on every `--selftest` and every `--bench`: both modes produce
+**the same tree** — `--bench 9` gives 467 051 nodes in either case, `--bench 12`
+1 809 934, `--bench 14` 4 767 382 — and only the throughput changes.
+`--selftest` stays green, perft 1 to 5 unchanged.
+
+The throughput gap depends on the processor. On a CPU where `PEXT` is a plain
+instruction (Intel Haswell and later, AMD Zen 3 and later), the software fallback
+costs about 25% of the speed. On **Zen 1/Zen 2**, where `PEXT` is microcoded, the
+instruction buys nothing: measured here on a first-generation EPYC, `--bench 9`
+gives 0.72–0.80 s in `portable` against 0.72–0.86 s in `release`, a difference
+inside the noise. In other words, `portable` is the safest mode and, on that kind
+of machine, free — but that is measured, not assumed.
+
+Note: the two modes share `obj/`, so do not mix builds in one tree.
 
 ## References
 

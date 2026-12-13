@@ -68,42 +68,51 @@ flowchart TD
         Fen["BBChess.Fen<br/>bbchess-fen.ads"]
     end
     subgraph Jeu["Game and search"]
-        Movegen["BBChess.Movegen<br/>bbchess-movegen.ads"]
-        Search["BBChess.Search<br/>bbchess-search.ads"]
-        Eval["BBChess.Eval<br/>bbchess-eval.ads"]
-        See["BBChess.See<br/>bbchess-see.ads"]
-        Notation["BBChess.Notation<br/>bbchess-notation.ads"]
+        Movegen["BBChess.Movegen"]
+        Search["BBChess.Search"]
+        Eval["BBChess.Eval"]
+        See["BBChess.See"]
+        Notation["BBChess.Notation"]
+        Clocks["BBChess.Clocks<br/>soft / hard time"]
+        TT["Search.TT<br/>transposition table"]
+        PV["Search.PV"]
+        Report["Search.Report"]
     end
     subgraph Services["External services"]
-        Polyglot["BBChess.Polyglot<br/>bbchess-polyglot.ads"]
-        Syzygy["BBChess.Syzygy<br/>bbchess-syzygy.ads"]
+        Polyglot["BBChess.Polyglot"]
+        Embedded["BBChess.Embedded_Book<br/>generated unit"]
+        Syzygy["BBChess.Syzygy"]
         Fathom["Fathom (C)<br/>fathom/tbprobe.c"]
         Bits["bbchess-bits.c<br/>POPCNT / CTZ / PEXT"]
     end
     subgraph Protocole["Protocol (UCI)"]
-        Proto["BBChess.Protocol<br/>bbchess-protocol.ads"]
+        Proto["BBChess.Protocol"]
         ProtoUCI["Protocol.UCI<br/>go/setoption parsers"]
     end
-    Tests["BBChess.Self_Tests<br/>bbchess-self_tests.ads"]
-    ProtoTests["Protocol.Self_Tests<br/>protocol tests"]
-    Harness["BBChess.Test_Harness<br/>pass/fail counter"]
-    Perft["BBChess.Perft<br/>bbchess-perft.ads"]
+    Text["BBChess.Text<br/>version, Image, hexadecimal"]
+    Tests["BBChess.Self_Tests"]
+    ProtoTests["Protocol.Self_Tests"]
+    Harness["BBChess.Test_Harness"]
+    Perft["BBChess.Perft"]
 
     Main --> Proto
     Main --> Search
-    Main --> Polyglot
-    Main --> Syzygy
     Main --> Tests
+    Main --> Text
     Proto --> ProtoUCI
-    Proto --> ProtoXB
     Proto --> Search
     Proto --> Polyglot
     Proto --> Syzygy
+    Proto --> Clocks
+    Polyglot --> Embedded
     Search --> Movegen
     Search --> Eval
     Search --> See
     Search --> Syzygy
     Search --> Hash
+    Search --> TT
+    Search --> PV
+    Search --> Report
     Movegen --> Attacks
     Movegen --> Moves
     See --> Attacks
@@ -124,6 +133,12 @@ flowchart TD
     Attacks --> Bits
     Board --> Bits
 ```
+
+The diagram draws the main packages only: the child packages of `Self_Tests`
+(Board, Position, Eval, Search, Tables, Smp, Text) and the subunits of `Search`
+(iteration, root, negamax, quiescence, polls) are described in
+[outils-et-tests-en.md](outils-et-tests-en.md) and
+[recherche-en.md](recherche-en.md).
 
 The **`BBChess.Protocol`** package carries the game session (position, repetition
 history, clock, book) and the command dispatch; it **never** touches
@@ -160,7 +175,9 @@ flowchart LR
 
 | Mode | Effect |
 |---|---|
-| `--selftest` | Runs the internal suite (`BBChess.Self_Tests`): perft 1-5, Zobrist, packed moves, FEN validation, search, repetition, SEE, Polyglot key. Exit 0. |
+| `--selftest` | Runs the internal suite (`BBChess.Self_Tests`): 332 checks in release/portable (345 with assertions) — board, movegen, perft, incremental Zobrist, packed moves, FEN, evaluation, search, SEE, Polyglot, protocol. Exit 0. |
+| `--perft <FEN> <depth>` | Counts the legal move sequences of one position down to that depth (`BBChess.Perft`) and prints the total. |
+| `--version` | Prints the version banner and exits. |
 | `--bench [depth]` | Searches 8 fixed positions at the given depth (default 8) and reports nodes, time and knps. |
 | `--threads N` | Number of Lazy SMP search threads (1 to 16). The transposition table is shared, the heuristics are per thread. Equivalent forms: `-TN` and `--thread=N`. |
 | `--book <file>` | Opens a Polyglot `.bin` opening book. Without the option, BB tries conventional locations (`books/book.bin`, executable directory, `~/.babachess/book.bin`). |
@@ -177,11 +194,12 @@ the requested file; on the other hand `--selftest`, `--bench` and
 probe book or tablebases.
 
 **Argument order**: the special modes (`--selftest`, `--bench`,
-`--eval-fens`, `--dump-params`) are recognized as the **first argument**
-(`Argument (1)`). `--params`, `--book`, `--syzygy` and `--threads` must therefore
-be placed **after** the mode, e.g. `--bench 9 --params p.txt` and not
-`--params p.txt --bench 9` (otherwise the mode is not recognized and the engine enters
-the interactive loop).
+`--eval-fens`, `--dump-params`, `--perft`, `--version`) are recognized as the
+**first argument** (`Argument (1)`). `--params`, `--book`, `--syzygy` and
+`--threads` must therefore be placed **after** the mode, e.g.
+`--bench 9 --params p.txt` and not `--params p.txt --bench 9` (otherwise the mode
+is not recognized and the engine enters the interactive loop). `--perft` takes two
+further arguments: `--perft "<FEN>" <depth>`.
 
 In UCI mode, the same functions are exposed by `setoption` (`Hash`, `Threads`,
 `OwnBook`, `BookFile`, `SyzygyPath`, `MultiPV`, `UCI_LimitStrength`,

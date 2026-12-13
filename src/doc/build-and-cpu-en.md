@@ -24,6 +24,23 @@ make info            # detected CPU and chosen switches
 make clean
 ```
 
+```mermaid
+flowchart TD
+    M["make [release|checked|portable|debug] [ARCH=…]"] --> D["host CPU detection<br/>uname -m, instruction set"]
+    D --> T["BABA_TARGET<br/>x86_64 or aarch64"]
+    D --> A["BABA_ARCH_FLAGS<br/>-march=x86-64-v3, -march=native, …"]
+    M --> G["Mode<br/>release | checked | portable | debug"]
+    G --> P["gprbuild -P babachess.gpr<br/>-XMode=… -XBABA_TARGET=… -XBABA_ARCH_FLAGS=…"]
+    T --> P
+    A --> P
+    P --> B["bin/babachess"]
+    B --> V["make test → --selftest<br/>make bench → --bench 9"]
+```
+
+`portable` does **not** take `BABA_ARCH_FLAGS`: the project file ignores that
+external in this mode, so `make portable ARCH=v3` can never slip a host
+instruction set into a binary meant for other machines.
+
 ### Why `x86-64-vN` levels and not `-march=native`
 
 The Makefile **does not use** `-march=native` by default. `--bench 11`
@@ -44,7 +61,7 @@ v6, Kaby Lake):
 the best supported level and pass it as `-march`.
 
 The added instruction sets (`AVX2`, `FMA`, `LZCNT`, `ADX` in v3) **do not
-change the search tree**: `--bench 9` = **518 612 nodes** in every
+change the search tree**: `--bench 9` = **467 051 nodes** in every
 case; this is a **speed** lever, not strength directly.
 
 > **PGO not retained.** A `-fprofile-generate`/`-fprofile-use` pass was
@@ -66,7 +83,7 @@ case; this is a **speed** lever, not strength directly.
 > | `-fno-lto` **+ PGO** | 0.266 | 0.575 | 1.138 |
 >
 > That is **+3 to +12%** time depending on depth; nodes **identical**
-> (`--selftest` 145/145). `-O3 -gnatN` is already aggressive for this code and
+> (`--selftest` 145/145, the total of that time). `-O3 -gnatN` is already aggressive for this code and
 > PGO degrades block layout, so **PGO stays out**: it is not a
 > measurement artefact but a real regression on this base.
 
@@ -120,9 +137,13 @@ ISA switch into a binary meant for other machines.
   and compiles for the **baseline of the target family**, spelled
   `-march=x86-64` (GCC has no `-march=generic`: "generic" is an `-mtune` CPU
   only, and `-mtune=generic` is already the default). It runs on **any
-  x86-64**, with the software PEXT fallback of `bbchess-bits.c` (≈ 25% slower),
-  and is the mode to distribute for an older CPU. On AArch64 the same mode
-  compiles with `-march=armv8-a`.
+  x86-64**, with the software PEXT fallback of `bbchess-bits.c`. On a CPU where
+  `PEXT` is cheap (Intel Haswell and later, AMD Zen 3 and later) that fallback
+  costs ≈ 25% of the speed; on **Zen 1/Zen 2**, where `PEXT` is microcoded, the
+  gap disappears (measurement and reasoning in
+  [bitboards-en.md](bitboards-en.md) §8). In any case it is the mode to
+  distribute for an older CPU. On AArch64 the same mode compiles with
+  `-march=armv8-a`.
   Verification is mechanical: `objdump -d bin/babachess | grep -E
   '\b(popcnt|pext|pdep|shlx|shrx|andn|blsr|vpxor|vpermd)\b'` must find nothing
   in a portable build and finds plenty in a release build on an AVX2 host.
@@ -157,7 +178,7 @@ detail in `DEVELOPMENT.md` (§25, §30-31, §33, §36-37, §46).
 | 3 (§31) | king path first (movegen), SEE bitboard-only, eval | −12.2% instructions |
 | 4 (§33) | TT prefetch, king/pawn safety bitboard, hoists | −6.9% instructions (×1.08) |
 | 5 (§36) | removal of the `Tac` table, merged `Move_Piece`, `-flto` | −3.1% instructions, −3.9% cycles |
-| 6 (§37) | TT entry 32 → 24 bytes | −2.3% cycles (×1.02) |
+| 6 (§37) | TT entry 32 → 24 bytes (16 today: `Data` + `Key_Xor`) | −2.3% cycles (×1.02) |
 | 7 (§46) | `Poll_Time` split, check test avoided, `Suppress_Initialization` | −0.81% instructions, −1.47% cycles |
 
 **Cumulative**: ≈ **×2.3** speed (`--bench 11`: ~1 360 → ~3 170 knps; bench 9
