@@ -50,7 +50,7 @@ sont dans `src/doc/` (en français) : `README-fr.md`, `bitboards-fr.md`, `evalua
 
 ## Bibliographie
 
-- [Bibliographie pour l'étude de la programmation des moteurs d'échecs](bibliographie-moteurs-echecs-fr.md)
+- [Bibliographie pour l'étude de la programmation des moteurs d'échecs](bibliography-chess-engines-fr.md)
   — ouvrages de référence, monographies et ressources en ligne, avec un parcours
   de lecture par étapes.
 

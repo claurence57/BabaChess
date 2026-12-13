@@ -50,7 +50,7 @@ thresholds, implementation choices) live in `src/doc/` (in English): `README-en.
 
 ## Bibliography
 
-- [Bibliography for the study of chess engine programming](bibliographie-moteurs-echecs-en.md)
+- [Bibliography for the study of chess engine programming](bibliography-chess-engines-en.md)
   — reference books, monographs and online resources, with a staged reading path.
 
 ## Architecture booklets
