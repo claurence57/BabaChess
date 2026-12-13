@@ -48,6 +48,11 @@ thresholds, implementation choices) live in `src/doc/` (in English): `README-en.
 `bitboards-en.md`, `evaluation-en.md`, `recherche-en.md`, `finales-en.md`, `ouvertures-en.md`,
 `outils-et-tests-en.md`, `build-and-cpu-en.md`.
 
+## Bibliography
+
+- [Bibliography for the study of chess engine programming](bibliographie-moteurs-echecs-en.md)
+  — reference books, monographs and online resources, with a staged reading path.
+
 ## Architecture booklets
 
 - [English](babachess-architecture-en.pdf) — packages, global state, data structures and execution order.

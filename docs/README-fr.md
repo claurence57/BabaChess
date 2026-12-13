@@ -48,6 +48,12 @@ sont dans `src/doc/` (en français) : `README-fr.md`, `bitboards-fr.md`, `evalua
 `recherche-fr.md`, `finales-fr.md`, `ouvertures-fr.md`, `outils-et-tests-fr.md`,
 `build-and-cpu-fr.md`.
 
+## Bibliographie
+
+- [Bibliographie pour l'étude de la programmation des moteurs d'échecs](bibliographie-moteurs-echecs-fr.md)
+  — ouvrages de référence, monographies et ressources en ligne, avec un parcours
+  de lecture par étapes.
+
 ## Booklets d'architecture
 
 - [Français](babachess-architecture-fr.pdf) — packages, état global, structures et ordre d'exécution.
