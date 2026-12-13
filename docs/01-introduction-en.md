@@ -159,3 +159,6 @@ table. The following chapters take each brick and examine it in that code.
 - `src/bbchess-protocol.adb`: command loop and UCI dispatch.
 - Neighbouring chapters: `02-board-and-movegen-en.md`, `03-evaluation-en.md`,
   `04-search-en.md`.
+- Further reading: the [bibliography](bibliography-chess-engines-en.md) lists the
+  reference books on engine programming — from the historical foundations to the
+  NNUE era — with a staged reading path.

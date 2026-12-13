@@ -160,3 +160,6 @@ chapitres qui suivent reprennent chaque brique et l'examinent dans ce code.
 - `src/bbchess-protocol.adb` : boucle de commandes et dispatch UCI.
 - Chapitres voisins : `02-board-and-movegen-fr.md`, `03-evaluation-fr.md`,
   `04-search-fr.md`.
+- Pour aller plus loin : la [bibliographie](bibliography-chess-engines-fr.md)
+  recense les ouvrages de référence sur la programmation des moteurs — des
+  fondations historiques à l'ère NNUE — avec un parcours de lecture par étapes.
